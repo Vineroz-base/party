@@ -21,9 +21,12 @@
       --card-border: rgba(255, 255, 255, 0.12);
     }
 
+    * { box-sizing: border-box; }
+
     body {
       font-family: "Fredoka", Arial, sans-serif;
       margin: 0;
+      min-height: 100vh;
       background:
         radial-gradient(circle at top, rgba(255, 128, 214, 0.34), transparent 24%),
         radial-gradient(circle at bottom left, rgba(100, 240, 255, 0.18), transparent 28%),
@@ -33,8 +36,8 @@
       flex-direction:column;
       align-items:center;
       justify-content:flex-start;
-      height:100vh;
-      overflow:hidden;
+      overflow-x:hidden;
+      overflow-y:auto;
       letter-spacing: 0.02em;
     }
     h1 {
@@ -45,30 +48,34 @@
       letter-spacing: 0.04em;
       color: #fff6ff;
       text-shadow: 0 6px 18px rgba(255, 77, 184, 0.45);
+      flex-shrink: 0;
     }
     .hidden { display: none; }
+    #join, #play { width: min(100%, 900px); padding: 0 12px 20px; }
     .grid {
       display: grid;
       grid-template-columns: repeat(5, 1fr);
       gap: 4px;
-      width: 90vmin;
-      height: 90vmin;
-      margin: auto;
-      box-sizing: border-box;
+      width: min(90vmin, 90vw, 680px);
+      height: auto;
+      aspect-ratio: 1;
+      margin: 14px auto;
       padding: 8px;
       border: 1px solid var(--card-border);
       border-radius: 24px;
       background: var(--card-bg);
       box-shadow: 0 18px 36px rgba(4, 2, 10, 0.5);
+      flex-shrink: 0;
     }
     .cell {
+      min-width: 0;
       aspect-ratio: 1 / 1;
       display:flex; align-items:center; justify-content:center;
       border: 1px solid rgba(255, 255, 255, 0.16);
       border-radius: 12px;
       background: linear-gradient(135deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02));
       font-weight:700;
-      font-size: calc(90vmin / 15);
+      font-size: clamp(0.85rem, 5vmin, 2.6rem);
       box-shadow: inset 0 0 0 1px rgba(255,255,255,0.025);
     }
     .hit {
@@ -78,19 +85,41 @@
       font-weight: bold;
       box-shadow: 0 6px 16px rgba(255, 99, 150, 0.32);
     }
-    .toolbar { display: flex; gap: 8px; margin: 12px 0; justify-content:center; }
-    .called { display: flex; flex-wrap: wrap; gap: 4px; justify-content:center; max-width:90vw; }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 12px auto;
+      justify-content: center;
+    }
+    .called {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: center;
+      width: min(100%, 760px);
+      max-height: 20vh;
+      overflow-y: auto;
+      margin: 0 auto;
+      padding: 6px;
+      scrollbar-color: var(--pink) rgba(255, 255, 255, 0.08);
+    }
     .badge {
       font-size: 14px;
-      padding: 4px 8px;
+      padding: 5px 10px;
       background: linear-gradient(135deg, var(--pink), var(--orange));
       color: #fff;
       border-radius:999px;
       font-weight:bold;
       box-shadow: 0 4px 12px rgba(255, 99, 150, 0.22);
+      flex: 0 0 auto;
     }
     h2, h3 { font-family: "Baloo 2", "Fredoka", sans-serif; letter-spacing: 0.04em; }
+    h2 { margin: 4px 0 8px; text-align: center; }
+    h3 { margin: 10px 0 4px; text-align: center; }
     #wait {
+      width: min(calc(100% - 32px), 540px);
+      margin: 18px 16px;
       padding: 14px 20px;
       border: 1px solid var(--card-border);
       border-radius: 16px;
@@ -98,7 +127,14 @@
       box-shadow: 0 12px 28px rgba(4, 2, 10, 0.35);
       text-align: center;
     }
-    #join label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
+    #join label {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: min(100%, 420px);
+      margin: 0 auto;
+      font-weight: 600;
+    }
     #nameInput {
       padding: 10px 12px;
       border: 1px solid var(--card-border);
@@ -107,6 +143,7 @@
       background: rgba(255, 255, 255, 0.08);
       color: var(--white);
       font: inherit;
+      color-scheme: dark;
     }
     #nameInput:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(100, 240, 255, 0.14); }
     button {
@@ -123,9 +160,12 @@
     }
     button:hover { transform: translateY(-2px); box-shadow: 0 12px 26px rgba(255, 99, 150, 0.4); }
     button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+    button:disabled { cursor: not-allowed; filter: grayscale(0.65); opacity: 0.58; }
+    #gridPlayWrap { display: flex; justify-content: center; }
     .winnerBanner {
       font-size: 20px;
-      padding: 8px;
+      max-width: min(100%, 540px);
+      padding: 10px 18px;
       margin: 8px;
       border: 1px solid rgba(255, 255, 255, 0.2);
       background: linear-gradient(135deg, var(--pink), var(--orange));
@@ -136,7 +176,6 @@
     }
     .glow { box-shadow: 0 0 25px var(--pink); border-radius:12px; padding:6px; }
 
-    /* Golden pulse glow for winning cells */
     @keyframes goldenPulse {
       0% { box-shadow: 0 0 10px gold; }
       50% { box-shadow: 0 0 30px gold; }
@@ -146,6 +185,25 @@
       background: gold !important;
       color: #111 !important;
       animation: goldenPulse 1s infinite;
+    }
+
+    @media (max-width: 600px) {
+      body { min-height: 100svh; }
+      h1 { font-size: clamp(2rem, 10vw, 2.8rem); margin: 10px 0; }
+      #join, #play { padding-right: 10px; padding-left: 10px; }
+      .grid { width: min(92vw, 62vh, 560px); gap: 3px; padding: 6px; border-radius: 18px; }
+      .cell { border-radius: 9px; font-size: clamp(0.8rem, 5.2vw, 1.5rem); }
+      .toolbar { width: 100%; gap: 8px; }
+      button { min-height: 44px; padding: 10px 14px; }
+      .called { max-height: 24vh; }
+      .badge { font-size: 13px; }
+    }
+
+    @media (max-height: 520px) and (orientation: landscape) {
+      h1 { font-size: 2rem; margin: 6px 0; }
+      .grid { width: min(78vh, 70vw, 500px); margin: 8px auto; }
+      #play h2, #play h3 { margin: 4px 0; }
+      .called { max-height: 18vh; }
     }
   </style>
 </head>
