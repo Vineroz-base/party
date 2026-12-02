@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="glow" cx="50%" cy="50%" r="68%">
+      <stop offset="0" stop-color="#39205c"/>
+      <stop offset="1" stop-color="#12091f"/>
+    </radialGradient>
+    <linearGradient id="cone" x1="0" y1="1" x2="1" y2="0">
+      <stop stop-color="#ff8a4c"/>
+      <stop offset="1" stop-color="#ff4db8"/>
+    </linearGradient>
+    <path id="coneShape" d="M132 404 236 200 336 300Z"/>
+    <clipPath id="coneClip"><use href="#coneShape"/></clipPath>
+    <!-- liquid glass -->
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".5"/>
+      <stop offset=".4" stop-color="#ffffff" stop-opacity=".08"/>
+      <stop offset=".65" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".95"/>
+      <stop offset=".5" stop-color="#e9dcff" stop-opacity=".3"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity=".65"/>
+    </linearGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="16"/></filter>
+    <filter id="blur3" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="3"/></filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#glow)"/>
+  <g transform="translate(-22 4)">
+    <!-- burst fires from the cone mouth -->
+    <g fill="none" stroke-linecap="round">
+      <path d="M351 185L386 150" stroke="#ffd166" stroke-width="14"/>
+      <path d="M294 158L298 109" stroke="#64f0ff" stroke-width="12"/>
+      <path d="M378 242L427 238" stroke="#64f0ff" stroke-width="12"/>
+      <path d="M325 167L339 136" stroke="#ffd166" stroke-width="12"/>
+      <path d="M369 211L400 197" stroke="#ffd166" stroke-width="12"/>
+    </g>
+    <!-- glass under-glow -->
+    <use href="#coneShape" fill="#ff4db8" opacity=".45" filter="url(#soft)"/>
+    <!-- cone -->
+    <use href="#coneShape" fill="url(#cone)" stroke="#f8f4ff" stroke-width="10" stroke-linejoin="round"/>
+    <path d="M132 404 236 200 250 260Z" fill="#ff8a4c" opacity=".55"/>
+    <path d="M176 318L218 360 M207 257L279 329" fill="none" stroke="#ffd166" stroke-width="12" stroke-linecap="round" clip-path="url(#coneClip)"/>
+    <!-- glass layer -->
+    <g clip-path="url(#coneClip)">
+      <rect x="132" y="200" width="204" height="204" fill="url(#sheen)"/>
+      <path d="M132 251C193 221 275 221 336 251V269C275 241 193 241 132 273Z" fill="#ffffff" opacity=".22" filter="url(#blur3)"/>
+      <use href="#coneShape" fill="none" stroke="#12091f" stroke-width="14" opacity=".3" filter="url(#blur3)"/>
+    </g>
+    <use href="#coneShape" fill="none" stroke="url(#rim)" stroke-width="3"/>
+    <!-- mouth + glass rim glint -->
+    <ellipse cx="286" cy="250" rx="71" ry="22" transform="rotate(45 286 250)" fill="#2b1143" stroke="#f8f4ff" stroke-width="10"/>
+    <ellipse cx="286" cy="250" rx="58" ry="12" transform="rotate(45 286 250)" fill="none" stroke="#ffffff" stroke-width="3" stroke-dasharray="40 200" opacity=".7"/>
+    <!-- confetti in the burst -->
+    <path d="M385 87 L391 101 L406 102 L394 112 L398 127 L385 119 L372 127 L376 112 L364 102 L379 101Z" fill="#f8f4ff"/>
+    <path d="M446 180 L451 191 L463 192 L454 201 L457 213 L446 206 L435 213 L438 201 L429 192 L441 191Z" fill="#64f0ff"/>
+    <rect x="257" y="83" width="16" height="36" rx="8" fill="#ff4db8" transform="rotate(-30 265 101)"/>
+    <circle cx="427" cy="301" r="9" fill="#ff4db8"/>
+    <circle cx="199" cy="98" r="8" fill="#ff8a4c"/>
+  </g>
+</svg>

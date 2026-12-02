@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="glow" cx="50%" cy="50%" r="68%">
+      <stop offset="0" stop-color="#39205c"/>
+      <stop offset="1" stop-color="#12091f"/>
+    </radialGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#ff8a4c"/>
+      <stop offset="1" stop-color="#ff4db8"/>
+    </linearGradient>
+    <rect id="face" x="114" y="124" width="284" height="300" rx="26"/>
+    <clipPath id="faceClip"><use href="#face"/></clipPath>
+    <!-- liquid glass -->
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".5"/>
+      <stop offset=".4" stop-color="#ffffff" stop-opacity=".08"/>
+      <stop offset=".65" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".95"/>
+      <stop offset=".5" stop-color="#e9dcff" stop-opacity=".3"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity=".65"/>
+    </linearGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="16"/></filter>
+    <filter id="blur3" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="3"/></filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#glow)"/>
+  <g fill="none" stroke-linecap="round" stroke="#ffd166" stroke-width="11">
+    <path d="M256 52v38M92 104l22 22M48 270h40m336 0h40"/>
+  </g>
+  <g transform="translate(256 272) scale(.86) translate(-256 -274)">
+    <use href="#face" fill="#ff4db8" opacity=".45" filter="url(#soft)"/>
+    <rect x="114" y="124" width="284" height="300" rx="28" fill="url(#card)" stroke="#f8f4ff" stroke-width="12" transform="rotate(5 256 274)"/>
+    <g transform="rotate(-4 256 274)">
+      <use href="#face" fill="#f8f4ff"/>
+      <rect x="130" y="140" width="252" height="50" rx="14" fill="#2b1143"/>
+      <g fill="#ffd166"><circle cx="172" cy="165" r="14"/><circle cx="256" cy="165" r="14"/><circle cx="340" cy="165" r="14"/></g>
+      <g fill="#2b1143"><rect x="130" y="204" width="76" height="60" rx="12"/><rect x="218" y="204" width="76" height="60" rx="12"/><rect x="306" y="204" width="76" height="60" rx="12"/><rect x="130" y="276" width="76" height="60" rx="12"/><rect x="218" y="276" width="76" height="60" rx="12"/><rect x="306" y="276" width="76" height="60" rx="12"/><rect x="130" y="348" width="76" height="60" rx="12"/><rect x="218" y="348" width="76" height="60" rx="12"/><rect x="306" y="348" width="76" height="60" rx="12"/></g>
+      <g fill="#64f0ff"><circle cx="168" cy="234" r="17"/><circle cx="344" cy="234" r="17"/><circle cx="168" cy="306" r="17"/><circle cx="344" cy="378" r="17"/></g>
+      <!-- glass layer -->
+      <g clip-path="url(#faceClip)">
+        <rect x="114" y="124" width="284" height="300" fill="url(#sheen)"/>
+        <path d="M114 190C199 160 313 160 398 190V208C313 180 199 180 114 212Z" fill="#ffffff" opacity=".22" filter="url(#blur3)"/>
+        <use href="#face" fill="none" stroke="#12091f" stroke-width="14" opacity=".3" filter="url(#blur3)"/>
+      </g>
+      <use href="#face" fill="none" stroke="url(#rim)" stroke-width="3"/>
+      <path d="M256 282 L262 297 L279 299 L266 309 L270 325 L256 317 L242 325 L246 309 L233 299 L250 297Z" fill="#ff4db8"/>
+    </g>
+  </g>
+  <path d="M418 82 L424 96 L439 97 L427 107 L431 122 L418 114 L405 122 L409 107 L397 97 L412 96Z" fill="#64f0ff"/>
+  <circle cx="96" cy="408" r="9" fill="#ff4db8"/>
+</svg>

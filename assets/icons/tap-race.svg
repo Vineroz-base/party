@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="glow" cx="50%" cy="50%" r="68%">
+      <stop offset="0" stop-color="#39205c"/>
+      <stop offset="1" stop-color="#12091f"/>
+    </radialGradient>
+    <linearGradient id="button" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#ff4db8"/>
+      <stop offset="1" stop-color="#936dff"/>
+    </linearGradient>
+    <circle id="btn" cx="246" cy="224" r="75"/>
+    <clipPath id="btnClip"><use href="#btn"/></clipPath>
+    <path id="hand" d="M-24 176V24A24 24 0 0 1 24 24V118C26 104 38 96 50 98C62 100 70 110 70 122C74 112 84 106 96 108C108 110 114 122 112 134C118 126 128 124 136 128C146 134 148 146 146 158V206C146 246 118 274 78 274H22C0 274-16 266-30 250L-86 186C-98 172-96 152-82 146C-70 140-56 146-46 158Z"/>
+    <clipPath id="handClip"><use href="#hand"/></clipPath>
+    <!-- liquid glass -->
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".5"/>
+      <stop offset=".4" stop-color="#ffffff" stop-opacity=".08"/>
+      <stop offset=".65" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".95"/>
+      <stop offset=".5" stop-color="#e9dcff" stop-opacity=".3"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity=".65"/>
+    </linearGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="16"/></filter>
+    <filter id="blur3" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="3"/></filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#glow)"/>
+  <!-- burst lines + ripples, all centred on the button -->
+  <g fill="none" stroke-linecap="round">
+    <path d="M140 118l-22-22m254 22 22-22M86 224H50M406 224h36" stroke="#64f0ff" stroke-width="11"/>
+    <circle cx="246" cy="224" r="138" stroke="#64f0ff" stroke-width="12" opacity=".85"/>
+    <circle cx="246" cy="224" r="104" stroke="#f8f4ff" stroke-width="10" opacity=".8"/>
+  </g>
+  <!-- button + glass -->
+  <use href="#btn" fill="#ff4db8" opacity=".45" filter="url(#soft)"/>
+  <use href="#btn" fill="url(#button)" stroke="#f8f4ff" stroke-width="10"/>
+  <g clip-path="url(#btnClip)">
+    <rect x="171" y="149" width="150" height="150" fill="url(#sheen)"/>
+    <path d="M171 191C216 161 276 161 321 191V209C276 181 216 181 171 213Z" fill="#ffffff" opacity=".22" filter="url(#blur3)"/>
+    <use href="#btn" fill="none" stroke="#12091f" stroke-width="14" opacity=".3" filter="url(#blur3)"/>
+  </g>
+  <use href="#btn" fill="none" stroke="url(#rim)" stroke-width="3"/>
+  <!-- pointing hand + glass -->
+  <g transform="translate(246 204) scale(.86)">
+    <use href="#hand" fill="#f8f4ff" stroke="#2b1143" stroke-width="13" stroke-linejoin="round"/>
+    <g clip-path="url(#handClip)">
+      <rect x="-100" y="0" width="250" height="276" fill="url(#sheen)"/>
+      <path d="M-100 62C-25 32 75 32 150 62V80C75 52-25 52-100 84Z" fill="#ffffff" opacity=".22" filter="url(#blur3)"/>
+      <use href="#hand" fill="none" stroke="#12091f" stroke-width="14" opacity=".3" filter="url(#blur3)"/>
+    </g>
+    <use href="#hand" fill="none" stroke="url(#rim)" stroke-width="3"/>
+    <!-- fingernail -->
+    <path d="M-12 30A12 12 0 0 1 12 30V46H-12Z" fill="#e2d8f7"/>
+  </g>
+  <path d="M432 60 L438 74 L453 75 L441 85 L445 100 L432 92 L419 100 L423 85 L411 75 L426 74Z" fill="#ffd166"/>
+  <circle cx="92" cy="410" r="9" fill="#ff8a4c"/>
+  <circle cx="428" cy="404" r="9" fill="#ff4db8"/>
+</svg>
