@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>Something's Missing — Game</title>
+  <link rel="stylesheet" href="css/somethings-missing.css">
+</head>
+<body class="game-screen">
+  <header class="game-header">
+    <div>
+      <p class="eyebrow">PARTY EDITION</p>
+      <h1>Something’s Missing</h1>
+    </div>
+    <p id="connectionStatus" class="connection">Connecting…</p>
+  </header>
+
+  <main>
+    <section class="team-strip" aria-label="Team scores">
+      <article id="teamA" class="team-card">
+        <p id="teamAName" class="eyebrow">TEAM A</p>
+        <strong id="teamAMoney" class="money">$0</strong>
+        <p>Main clock <strong id="teamAClock">60</strong>s</p>
+        <p>Lifelines <strong id="teamALifelines">S · I · M</strong></p>
+      </article>
+      <article class="round-label">
+        <p id="roundTitle">ROUND 1</p>
+        <strong id="turnLabel">Waiting</strong>
+        <p id="questionClockLabel">QUESTION</p>
+        <strong id="questionClock" class="question-clock">—</strong>
+      </article>
+      <article id="teamB" class="team-card">
+        <p id="teamBName" class="eyebrow">TEAM B</p>
+        <strong id="teamBMoney" class="money">$0</strong>
+        <p>Main clock <strong id="teamBClock">60</strong>s</p>
+        <p>Lifelines <strong id="teamBLifelines">S · I · M</strong></p>
+      </article>
+    </section>
+
+    <section class="question-panel">
+      <div class="question-meta">
+        <span id="questionNumber">READY</span>
+        <span id="lifelineClock"></span>
+      </div>
+      <div class="image-frame">
+        <div id="emptyQuestion" class="empty-question">The next question will appear here</div>
+        <img id="questionImage" class="hidden" alt="Current question image">
+        <div id="answerReveal" class="answer-reveal hidden"></div>
+      </div>
+      <div id="choicePanel" class="choice-panel hidden" aria-live="polite"></div>
+      <p id="questionStatus" class="question-status" aria-live="polite">Waiting for the master to start.</p>
+    </section>
+  </main>
+  <script type="module" src="js/somethings-missing-game.js"></script>
+</body>
+</html>

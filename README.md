@@ -36,6 +36,11 @@ This repo hosts **Tap Race**, **Bingo**, and **Lucky Draw**, all powered by Fire
 - `bingo_master.html` → Master page for Bingo  
 - `number.html` → Guest page for Lucky Draw  
 - `number_master.html` → Admin page for Lucky Draw  
+- `somethings-missing.html` → Game screen for Something's Missing
+- `master-somethings-missing.html` → Master controls for Something's Missing
+- `docs/somethings-missing-rules-v3.1.md` → Current rules source of truth
+- `docs/somethings-missing-content.md` → Question JSON and image naming guide
+- `docs/somethings-missing-rtdb-schema.md` → Live RTDB state and command paths
 - `css/` → Shared styles  
 - `js/` → Shared scripts (Firebase logic, animations)  
 

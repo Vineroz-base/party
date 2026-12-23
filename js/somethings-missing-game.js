@@ -1,0 +1,202 @@
+import { advanceTime, createInitialState, displaySeconds, applyCommand } from "./somethings-missing-engine.mjs";
+import {
+  authReady,
+  currentAuthUid,
+  readState,
+  removeCommand,
+  serverNow,
+  subscribeToCommands,
+  subscribeToState,
+  writeState
+} from "./somethings-missing-firebase.mjs";
+
+const $ = id => document.getElementById(id);
+const elements = {
+  connection: $("connectionStatus"),
+  roundTitle: $("roundTitle"),
+  turnLabel: $("turnLabel"),
+  questionClockLabel: $("questionClockLabel"),
+  questionClock: $("questionClock"),
+  questionNumber: $("questionNumber"),
+  questionImage: $("questionImage"),
+  emptyQuestion: $("emptyQuestion"),
+  answerReveal: $("answerReveal"),
+  choicePanel: $("choicePanel"),
+  questionStatus: $("questionStatus"),
+  lifelineClock: $("lifelineClock"),
+  teams: {
+    A: { card: $("teamA"), name: $("teamAName"), money: $("teamAMoney"), clock: $("teamAClock"), lifelines: $("teamALifelines") },
+    B: { card: $("teamB"), name: $("teamBName"), money: $("teamBMoney"), clock: $("teamBClock"), lifelines: $("teamBLifelines") }
+  }
+};
+
+let questions = {};
+let currentState = null;
+let commandQueue = Promise.resolve();
+let tickQueued = false;
+
+function showError(error) {
+  console.error("Something's Missing engine error:", error);
+  elements.connection.textContent = `Connection / engine error: ${error.message || error}`;
+  elements.connection.classList.add("error");
+}
+
+function enqueue(task) {
+  commandQueue = commandQueue.then(task).catch(showError);
+  return commandQueue;
+}
+
+function render() {
+  if (!currentState) return;
+  const now = serverNow();
+  const state = currentState;
+  elements.roundTitle.textContent = `ROUND ${state.round}`;
+  elements.turnLabel.textContent = state.stage === "question" ? `${state.teams[state.activeTeam].name}${state.paused ? " · PAUSED" : ""}` : ({
+    ready: "Ready",
+    resolved: "Answer locked",
+    roundComplete: "Round complete"
+  }[state.stage] || "Waiting");
+  elements.questionClockLabel.textContent = state.lifeline ? `${state.lifeline.type} LIFELINE` : "QUESTION";
+  const questionRemaining = state.paused
+    ? (state.lifeline ? state.pauseRemaining?.lifelineMs : state.pauseRemaining?.questionMs)
+    : null;
+  elements.questionClock.textContent = state.paused
+    ? questionRemaining == null ? "—" : displaySeconds(now + questionRemaining, now)
+    : state.lifeline
+      ? displaySeconds(state.lifeline.deadline, now)
+      : displaySeconds(state.questionDeadline, now) || (state.stage === "question" ? "0" : "—");
+  elements.questionNumber.textContent = state.currentQuestion
+    ? `QUESTION ${state.questionIndex + 1}`
+    : state.stage === "roundComplete" ? "ROUND COMPLETE" : "READY";
+
+  for (const teamId of ["A", "B"]) {
+    const team = state.teams[teamId];
+    const view = elements.teams[teamId];
+    view.name.textContent = team.name.toUpperCase();
+    view.money.textContent = `$${Math.round(team.money).toLocaleString("en-US")}`;
+    view.card.classList.toggle("active", state.stage === "question" && state.activeTeam === teamId);
+    const remaining = state.paused && state.activeTeam === teamId
+      ? state.pauseRemaining?.mainMs ?? state.mainRemainingMs[teamId]
+      : state.mainDeadline != null && state.activeTeam === teamId
+        ? state.mainDeadline - now
+        : state.mainRemainingMs[teamId];
+    view.clock.textContent = displaySeconds(now + remaining, now);
+    view.lifelines.textContent = ["S", "I", "M"].filter(key => team.lifelines[key]).join(" · ") || "None";
+  }
+
+  if (state.currentQuestion) {
+    elements.questionImage.src = state.currentQuestion.image;
+    elements.questionImage.alt = `Question ${state.currentQuestion.id}`;
+    elements.questionImage.classList.remove("hidden");
+    elements.emptyQuestion.classList.add("hidden");
+    elements.answerReveal.textContent = `ANSWER: ${state.currentQuestion.answer}`;
+    elements.answerReveal.classList.toggle("hidden", !state.revealed);
+    elements.choicePanel.replaceChildren();
+    if (state.lifeline?.type === "M" && state.currentQuestion.choices?.length === 3) {
+      state.currentQuestion.choices.forEach((choice, index) => {
+        const option = document.createElement("span");
+        option.textContent = `${String.fromCharCode(65 + index)}. ${choice}`;
+        elements.choicePanel.append(option);
+      });
+      elements.choicePanel.classList.remove("hidden");
+    } else {
+      elements.choicePanel.classList.add("hidden");
+    }
+  } else {
+    elements.questionImage.removeAttribute("src");
+    elements.questionImage.classList.add("hidden");
+    elements.emptyQuestion.classList.remove("hidden");
+    elements.answerReveal.classList.add("hidden");
+    elements.choicePanel.replaceChildren();
+    elements.choicePanel.classList.add("hidden");
+  }
+
+  if (state.lifeline) {
+    elements.lifelineClock.textContent = state.paused
+      ? `Lifeline paused: ${displaySeconds(now + (state.pauseRemaining?.lifelineMs || 0), now)}s`
+      : `Lifeline: ${displaySeconds(state.lifeline.deadline, now)}s`;
+  } else {
+    elements.lifelineClock.textContent = "";
+  }
+  elements.questionStatus.textContent = ({
+    ready: "Waiting for the master to start.",
+    question: `${state.teams[state.activeTeam].name} is playing.`,
+    resolved: state.lastAnswerCorrect ? "Correct — turn passes." : "Question ended — turn passes.",
+    roundComplete: state.roundEndReason === "clock"
+      ? `Clock expired. Time bonus: $${state.roundBonus.toLocaleString("en-US")}.`
+      : "Round ended."
+  }[state.stage] || "");
+  if (state.lastCommandError) {
+    elements.questionStatus.textContent += ` ${state.lastCommandError}`;
+  }
+}
+
+async function loadQuestions() {
+  const response = await fetch("questions/questions.json");
+  if (!response.ok) throw new Error(`Could not load question bank (${response.status})`);
+  const data = await response.json();
+  if (data.schemaVersion !== 1 || !data.rounds) throw new Error("Unsupported question bank format");
+  questions = data.rounds;
+}
+
+async function processCommand(snapshot) {
+  const key = snapshot.key;
+  const command = snapshot.val();
+  const state = await readState();
+  if (!state) throw new Error("Game state is missing");
+  if (state.lastCommandKey === key) {
+    await removeCommand(key);
+    return;
+  }
+  const next = applyCommand(state, command, serverNow(), questions);
+  next.lastCommandKey = key;
+  next.updatedAt = serverNow();
+  await writeState(next);
+  currentState = next;
+  render();
+  await removeCommand(key);
+}
+
+async function start() {
+  try {
+    await authReady;
+    await loadQuestions();
+    const state = await readState();
+    if (!state) await writeState(createInitialState(questions, currentAuthUid()));
+    subscribeToState(snapshot => {
+      currentState = snapshot.val();
+      elements.connection.textContent = "Connected · engine running";
+      elements.connection.classList.remove("error");
+      render();
+    }, showError);
+    subscribeToCommands(snapshot => {
+      enqueue(() => processCommand(snapshot));
+    }, showError);
+    window.setInterval(() => {
+      render();
+      if (!currentState || currentState.stage !== "question" || tickQueued) return;
+      const now = serverNow();
+      const timeIsUp = (currentState.mainDeadline != null && now >= currentState.mainDeadline)
+        || (currentState.lifeline
+          ? now >= currentState.lifeline.deadline + 500
+          : currentState.questionDeadline != null && now >= currentState.questionDeadline + 500);
+      if (!timeIsUp) return;
+      tickQueued = true;
+      enqueue(async () => {
+        const latest = await readState();
+        if (!latest) return;
+        const next = advanceTime(latest, serverNow());
+        if (JSON.stringify(next) !== JSON.stringify(latest)) {
+          next.updatedAt = serverNow();
+          await writeState(next);
+          currentState = next;
+          render();
+        }
+      }).finally(() => { tickQueued = false; });
+    }, 100);
+  } catch (error) {
+    showError(error);
+  }
+}
+
+start();

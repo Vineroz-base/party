@@ -1,0 +1,86 @@
+:root {
+  color-scheme: dark;
+  font-family: Arial, Helvetica, sans-serif;
+  background: #111827;
+  color: #f9fafb;
+  font-synthesis: none;
+  --panel: #1f2937;
+  --line: #4b5563;
+  --muted: #d1d5db;
+  --yellow: #facc15;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: #111827; }
+button, input, select { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .48; }
+.hidden { display: none !important; }
+.eyebrow { margin: 0 0 .45rem; color: var(--yellow); font-size: .78rem; font-weight: 800; letter-spacing: .12em; }
+h1, h2, h3, p { margin-top: 0; }
+h1 { margin-bottom: 0; font-size: clamp(1.5rem, 3vw, 2.5rem); }
+.game-header, .master-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 2rem; border-bottom: 1px solid var(--line); }
+.connection { margin: 0; color: var(--muted); font-weight: 700; }
+
+.game-screen main { max-width: 1800px; margin: auto; padding: clamp(1rem, 2vw, 2rem); }
+.team-strip { display: grid; grid-template-columns: 1fr minmax(180px, .7fr) 1fr; gap: 1rem; align-items: stretch; margin-bottom: 1rem; }
+.team-card, .round-label, .question-panel, .control-card { background: var(--panel); border: 2px solid var(--line); border-radius: 1rem; }
+.team-card { padding: clamp(1rem, 2vw, 2rem); text-align: center; }
+.team-card.active { border-color: var(--yellow); box-shadow: inset 0 0 0 2px var(--yellow); }
+.team-card .eyebrow { font-size: clamp(.85rem, 1.4vw, 1.3rem); }
+.money { display: block; margin: .2em 0; color: var(--yellow); font-size: clamp(2.5rem, 7vw, 6rem); font-variant-numeric: tabular-nums; }
+.team-card p:not(.eyebrow) { margin: .55rem 0 0; color: var(--muted); font-size: clamp(.9rem, 1.5vw, 1.5rem); }
+.team-card p strong { color: white; }
+.round-label { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 1rem; text-align: center; }
+.round-label p { margin: .3rem 0; color: var(--muted); font-weight: 800; letter-spacing: .1em; }
+.round-label strong { color: var(--yellow); font-size: clamp(1.3rem, 2vw, 2rem); }
+.question-clock { font-variant-numeric: tabular-nums; }
+.question-panel { padding: clamp(.75rem, 1.5vw, 1.5rem); }
+.question-meta { display: flex; justify-content: space-between; min-height: 1.5em; margin-bottom: .5rem; color: var(--yellow); font-weight: 800; letter-spacing: .08em; }
+.image-frame { position: relative; display: grid; min-height: 48vh; place-items: center; overflow: hidden; background: #030712; border: 1px solid var(--line); border-radius: .6rem; }
+.image-frame img { display: block; width: 100%; max-height: 62vh; object-fit: contain; }
+.empty-question { padding: 3rem 1rem; color: var(--muted); font-size: clamp(1.2rem, 2.6vw, 2.5rem); text-align: center; }
+.answer-reveal { position: absolute; right: 1rem; bottom: 1rem; left: 1rem; padding: .8rem 1rem; background: #facc15; border: 2px solid #fff; border-radius: .5rem; color: #111827; font-size: clamp(1.1rem, 2.4vw, 2rem); font-weight: 900; text-align: center; }
+.choice-panel { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; margin-top: .75rem; }
+.choice-panel span { padding: .8rem; background: #374151; border: 2px solid #facc15; border-radius: .5rem; color: #fff; font-size: clamp(1rem, 1.8vw, 1.7rem); font-weight: 800; text-align: center; }
+.question-status { margin: .75rem 0 0; color: white; font-size: clamp(1rem, 1.6vw, 1.5rem); text-align: center; }
+
+.master-screen { max-width: 900px; margin: 0 auto; padding-bottom: 2rem; }
+.master-header { padding: 1rem clamp(1rem, 4vw, 2rem); }
+.master-screen main { display: grid; gap: 1rem; padding: 1rem clamp(1rem, 4vw, 2rem); }
+.control-card { padding: clamp(1rem, 3vw, 1.5rem); }
+.control-card h2 { margin-bottom: 1rem; font-size: 1.25rem; }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.form-grid label { display: grid; gap: .4rem; color: var(--muted); font-size: .92rem; font-weight: 700; }
+.form-grid input, .form-grid select { width: 100%; min-height: 2.8rem; padding: .65rem; background: #030712; border: 1px solid #9ca3af; border-radius: .45rem; color: white; }
+.button { min-height: 3rem; padding: .7rem .8rem; border: 1px solid #9ca3af; border-radius: .55rem; color: #fff; font-weight: 800; }
+.button.primary { background: #1d4ed8; border-color: #93c5fd; }
+.button.success { background: #166534; border-color: #86efac; }
+.button.danger { background: #991b1b; border-color: #fca5a5; }
+.button.secondary { background: #374151; }
+.setup-card > .button { width: 100%; margin-top: .9rem; }
+.muted { margin: .75rem 0 0; color: var(--muted); font-size: .9rem; }
+.section-heading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.section-heading h2 { margin: 0 0 1rem; }
+.active-team-pill { margin-bottom: 1rem; padding: .35rem .65rem; background: #713f12; border: 1px solid var(--yellow); border-radius: 999px; color: #fef3c7; font-weight: 800; }
+.button-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
+.button-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.lifeline-controls { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.lifeline-controls h3 { margin-bottom: .75rem; font-size: 1rem; }
+.master-summary { padding: .8rem; background: #030712; border-radius: .5rem; color: var(--muted); overflow-wrap: anywhere; }
+.master-summary p { margin: .4rem 0; }
+.master-summary p:last-child { margin-bottom: 0; }
+
+@media (max-width: 640px) {
+  .game-header, .master-header { align-items: flex-start; padding: 1rem; }
+  .game-screen main { padding: .75rem; }
+  .team-strip { grid-template-columns: 1fr 1fr; gap: .6rem; }
+  .round-label { grid-column: 1 / -1; grid-row: 1; min-height: 5rem; }
+  .team-card { padding: .75rem .4rem; }
+  .team-card p:not(.eyebrow) { font-size: .78rem; }
+  .image-frame { min-height: 42vh; }
+  .form-grid { grid-template-columns: 1fr; }
+  .button-grid.three { grid-template-columns: 1fr; }
+  .button-grid:not(.three) { grid-template-columns: 1fr 1fr; }
+  .button { min-height: 3.25rem; padding: .55rem; font-size: .93rem; }
+}

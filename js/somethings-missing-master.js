@@ -1,0 +1,199 @@
+import { authReady, serverNow, submitMasterCommand, subscribeToState } from "./somethings-missing-firebase.mjs";
+import { displaySeconds } from "./somethings-missing-engine.mjs";
+
+const $ = id => document.getElementById(id);
+const pinInput = $("pinInput");
+const saveSetup = $("saveSetup");
+const masterStatus = $("masterStatus");
+const controls = {
+  startQuestion: $("startQuestion"),
+  correctAnswer: $("correctAnswer"),
+  wrongAnswer: $("wrongAnswer"),
+  revealAnswer: $("revealAnswer"),
+  nextQuestion: $("nextQuestion"),
+  undoAnswer: $("undoAnswer"),
+  pauseClocks: $("pauseClocks"),
+  resumeClocks: $("resumeClocks"),
+  endRound: $("endRound"),
+  nextRound: $("nextRound")
+};
+let gameState = null;
+let currentPinHash = null;
+let busy = false;
+let pendingCommandKey = null;
+
+async function hashPin(pin) {
+  const bytes = new TextEncoder().encode(pin);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return `sha-256:${Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("")}`;
+}
+
+function setStatus(text, isError = false) {
+  masterStatus.textContent = text;
+  masterStatus.style.color = isError ? "#fca5a5" : "";
+}
+
+function authorized() {
+  return !!gameState && (!gameState.masterPinHash || currentPinHash === gameState.masterPinHash);
+}
+
+function updateButtons() {
+  const unlocked = authorized() && !busy;
+  saveSetup.disabled = !unlocked || !pinInput.value;
+  controls.startQuestion.disabled = !unlocked || gameState?.stage !== "ready";
+  controls.correctAnswer.disabled = !unlocked || gameState?.stage !== "question";
+  controls.wrongAnswer.disabled = !unlocked || gameState?.stage !== "question";
+  controls.revealAnswer.disabled = !unlocked || !gameState?.currentQuestion || gameState.revealed;
+  controls.nextQuestion.disabled = !unlocked || gameState?.stage !== "resolved";
+  controls.undoAnswer.disabled = !unlocked || !gameState?.lastUndo || gameState?.stage === "question";
+  controls.pauseClocks.disabled = !unlocked || gameState?.stage !== "question" || gameState?.paused;
+  controls.resumeClocks.disabled = !unlocked || gameState?.stage !== "question" || !gameState?.paused;
+  controls.endRound.disabled = !unlocked || !["ready", "question", "resolved"].includes(gameState?.stage);
+  controls.nextRound.disabled = !unlocked || gameState?.stage !== "roundComplete" || gameState?.round >= 3;
+  $("addMoney").disabled = !unlocked || gameState?.stage === "question" || !Number($("adjustAmount").value);
+  $("subtractMoney").disabled = !unlocked || gameState?.stage === "question" || !Number($("adjustAmount").value);
+  document.querySelectorAll("[data-lifeline]").forEach(button => {
+    const key = button.dataset.lifeline;
+    const team = gameState?.teams?.[gameState.activeTeam];
+    button.disabled = !unlocked || gameState?.stage !== "question" || !!gameState?.lifeline
+      || !team?.lifelines?.[key] || !!team?.lifelinesUsedThisRound;
+  });
+}
+
+function render() {
+  if (!gameState) return;
+  const teamA = gameState.teams.A;
+  const teamB = gameState.teams.B;
+  $("roundHeading").textContent = `Round ${gameState.round}`;
+  $("activeTeamLabel").textContent = gameState.teams[gameState.activeTeam].name;
+  $("questionSummary").textContent = gameState.currentQuestion
+    ? `${gameState.currentQuestion.id}: ${gameState.currentQuestion.answer}${gameState.paused ? " · CLOCKS PAUSED" : ""}`
+    : gameState.stage === "roundComplete" ? `Round ended (${gameState.roundEndReason}).` : "No question running";
+  $("teamSummary").textContent = `${teamA.name}: $${teamA.money.toLocaleString("en-US")} · ${teamB.name}: $${teamB.money.toLocaleString("en-US")}`;
+  const now = serverNow();
+  const activeClock = gameState.paused
+    ? gameState.pauseRemaining?.mainMs ?? gameState.mainRemainingMs[gameState.activeTeam]
+    : gameState.mainDeadline != null
+      ? gameState.mainDeadline - now : gameState.mainRemainingMs[gameState.activeTeam];
+  const clockA = gameState.activeTeam === "A" && gameState.stage === "question"
+    ? activeClock : gameState.mainRemainingMs.A;
+  const clockB = gameState.activeTeam === "B" && gameState.stage === "question"
+    ? activeClock : gameState.mainRemainingMs.B;
+  $("clockSummary").textContent = `Main clocks — ${teamA.name}: ${displaySeconds(
+    now + clockA, now
+  )}s · ${teamB.name}: ${displaySeconds(
+    now + clockB, now
+  )}s`;
+  $("lifelineSummary").textContent = gameState.lifeline
+    ? `${gameState.paused ? "Paused " : ""}${gameState.lifeline.type} lifeline (${gameState.paused
+      ? displaySeconds(now + (gameState.pauseRemaining?.lifelineMs || 0), now)
+      : displaySeconds(gameState.lifeline.deadline, now)}s)`
+    : "No lifeline running";
+  if (gameState.masterPinHash && !authorized()) setStatus("PIN required to control the game.", true);
+  else if (!gameState.masterPinHash) setStatus("Enter a PIN and save setup to initialize the game.");
+  updateButtons();
+}
+
+async function send(type, details = {}) {
+  if (!authorized()) {
+    setStatus("Enter the correct master PIN first.", true);
+    return;
+  }
+  busy = true;
+  updateButtons();
+  try {
+    await submitMasterCommand({ type, ...details }, currentPinHash, key => {
+      pendingCommandKey = key;
+      setStatus("Command queued; waiting for the game engine.");
+    });
+  } catch (error) {
+    console.error("Master command failed:", error);
+    setStatus(`Command failed: ${error.message || error}`, true);
+  } finally {
+    busy = false;
+    updateButtons();
+  }
+}
+
+pinInput.addEventListener("input", async () => {
+  currentPinHash = pinInput.value ? await hashPin(pinInput.value) : null;
+  if (gameState?.masterPinHash && currentPinHash !== gameState.masterPinHash) {
+    setStatus("PIN does not match.", true);
+  } else {
+    setStatus(gameState?.masterPinHash ? "PIN accepted for this page." : "PIN will be set when setup is saved.");
+  }
+  updateButtons();
+});
+
+saveSetup.addEventListener("click", async () => {
+  if (!pinInput.value) {
+    setStatus("Enter a master PIN.", true);
+    return;
+  }
+  if (gameState?.masterPinHash && currentPinHash !== gameState.masterPinHash) {
+    setStatus("PIN does not match.", true);
+    return;
+  }
+  await send("setup", {
+    teamNames: { A: $("teamAInput").value, B: $("teamBInput").value },
+    startingTeam: $("startingTeamInput").value
+  });
+});
+
+for (const [id, type] of [
+  ["startQuestion", "startQuestion"],
+  ["correctAnswer", "judgeCorrect"],
+  ["wrongAnswer", "judgeWrong"],
+  ["revealAnswer", "reveal"],
+  ["nextQuestion", "nextQuestion"],
+  ["undoAnswer", "undo"],
+  ["pauseClocks", "pause"],
+  ["resumeClocks", "resume"],
+  ["endRound", "endRound"],
+  ["nextRound", "nextRound"]
+]) controls[id].addEventListener("click", () => send(type));
+
+$("adjustAmount").addEventListener("input", updateButtons);
+$("addMoney").addEventListener("click", () => send("adjustMoney", {
+  team: $("adjustTeam").value,
+  amount: Math.abs(Number($("adjustAmount").value))
+}));
+$("subtractMoney").addEventListener("click", () => send("adjustMoney", {
+  team: $("adjustTeam").value,
+  amount: -Math.abs(Number($("adjustAmount").value))
+}));
+
+document.querySelectorAll("[data-lifeline]").forEach(button => {
+  button.addEventListener("click", () => send("useLifeline", { lifeline: button.dataset.lifeline }));
+});
+
+async function start() {
+  try {
+    await authReady;
+    subscribeToState(snapshot => {
+      gameState = snapshot.val();
+      if (!gameState) {
+        setStatus("Waiting for the game screen to initialize state.");
+        return;
+      }
+      $("connectionStatus").textContent = "Connected";
+      render();
+      if (pendingCommandKey && gameState?.lastCommandKey === pendingCommandKey) {
+        setStatus(gameState.lastCommandAccepted
+          ? "Command applied by the game engine."
+          : gameState.lastCommandError || "Command rejected by the game engine.", !gameState.lastCommandAccepted);
+        pendingCommandKey = null;
+      }
+    }, error => {
+      console.error("Master state subscription failed:", error);
+      $("connectionStatus").textContent = `Connection error: ${error.message}`;
+    });
+    window.setInterval(render, 250);
+  } catch (error) {
+    console.error("Master sign-in failed:", error);
+    $("connectionStatus").textContent = `Sign-in failed: ${error.message || error}`;
+    setStatus("Firebase sign-in failed. Check the connection and try again.", true);
+  }
+}
+
+start();

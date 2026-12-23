@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "rounds": {
+    "1": [
+      {
+        "id": "r1-q01",
+        "image": "questions/images/r1-q01-placeholder.svg",
+        "answer": "Placeholder answer for Round 1",
+        "choices": ["Placeholder A", "Placeholder B", "Placeholder C"]
+      }
+    ],
+    "2": [
+      {
+        "id": "r2-q01",
+        "image": "questions/images/r2-q01-placeholder.svg",
+        "answer": "Placeholder answer for Round 2",
+        "choices": ["Placeholder A", "Placeholder B", "Placeholder C"]
+      }
+    ],
+    "3": [
+      {
+        "id": "r3-q01",
+        "image": "questions/images/r3-q01-placeholder.svg",
+        "answer": "Placeholder answer for Round 3",
+        "choices": ["Placeholder A", "Placeholder B", "Placeholder C"]
+      }
+    ]
+  }
+}
