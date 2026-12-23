@@ -1,14 +1,16 @@
-import { advanceTime, createInitialState, displaySeconds, applyCommand, applyPlayerCommand, hasChoices } from "./somethings-missing-engine.mjs";
+import { advanceTime, createInitialState, displaySeconds, applyBuzz, applyCommand, applyPlayerCommand, finalRemaining, hasChoices } from "./somethings-missing-engine.mjs";
 import {
   authReady,
   announceEngineCandidate,
   claimState,
   currentAuthUid,
   readState,
+  readBuzz,
   removeCommand,
   removePlayerCommand,
   serverNow,
   subscribeToCommands,
+  subscribeToBuzz,
   subscribeToPlayerCommands,
   subscribeToState,
   writeState,
@@ -41,6 +43,7 @@ let commandQueue = Promise.resolve();
 let tickQueued = false;
 let unsubscribeCommands = null;
 let unsubscribePlayerCommands = null;
+let unsubscribeBuzz = null;
 const qrCodes = { A: null, B: null };
 
 function showError(error) {
@@ -58,22 +61,36 @@ function render() {
   if (!currentState) return;
   const now = serverNow();
   const state = currentState;
-  elements.roundTitle.textContent = `ROUND ${state.round}`;
-  elements.turnLabel.textContent = state.stage === "question" ? `${state.teams[state.activeTeam].name}${state.paused ? " · PAUSED" : ""}` : ({
+  const isFinal = state.round === 5;
+  elements.roundTitle.textContent = isFinal ? "FINAL" : `ROUND ${state.round}`;
+  elements.turnLabel.textContent = state.stage === "question" ? state.round === 4 && state.r4?.phase === "armed"
+    ? "BUZZERS ARMED" : `${state.teams[state.activeTeam].name}${state.paused ? " · PAUSED" : ""}` : ({
     ready: "Ready",
     resolved: "Answer locked",
-    roundComplete: "Round complete"
+    roundComplete: state.r4?.winner ? `${state.teams[state.r4.winner].name} wins R4` : "Round complete",
+    r4PickWinner: "Master chooses winner",
+    finalReady: "Ready for Final",
+    finalPreview: "PREVIEW",
+    finalCountdown: "FINAL",
+    finalComplete: "FINAL COMPLETE"
   }[state.stage] || "Waiting");
-  elements.questionClockLabel.textContent = state.lifeline ? `${state.lifeline.type} LIFELINE` : "QUESTION";
+  elements.questionClockLabel.textContent = isFinal
+    ? state.stage === "finalPreview" ? "PREVIEW" : "FINAL"
+    : state.lifeline ? `${state.lifeline.type} LIFELINE` : state.round === 4 ? "ANSWER" : "QUESTION";
   const questionRemaining = state.paused
     ? (state.lifeline ? state.pauseRemaining?.lifelineMs : state.pauseRemaining?.questionMs)
     : null;
-  elements.questionClock.textContent = state.paused
+  elements.questionClock.textContent = isFinal
+    ? state.stage === "finalPreview" ? displaySeconds(state.final.previewDeadline, now)
+      : state.stage === "finalCountdown" ? displaySeconds(state.final.deadline, now) : "—"
+    : state.paused
     ? questionRemaining == null ? "—" : displaySeconds(now + questionRemaining, now)
     : state.lifeline
       ? state.lifeline.deadline == null ? "—" : displaySeconds(state.lifeline.deadline, now)
       : displaySeconds(state.questionDeadline, now) || (state.stage === "question" ? "0" : "—");
-  elements.questionNumber.textContent = state.currentQuestion
+  elements.questionNumber.textContent = isFinal ? (state.final?.payout
+    ? `PAYOUT $${state.final.payout.total.toLocaleString("en-US")}`
+    : `JACKPOT $${(state.final?.deadline ? finalRemaining(state.final, now) : state.final?.jackpot || 0).toLocaleString("en-US")}`) : state.currentQuestion
     ? `QUESTION ${state.questionIndex + 1}`
     : state.stage === "roundComplete" ? "ROUND COMPLETE" : "READY";
 
@@ -82,7 +99,8 @@ function render() {
     const view = elements.teams[teamId];
     view.name.textContent = team.name.toUpperCase();
     view.money.textContent = `$${Math.round(team.money).toLocaleString("en-US")}`;
-    view.card.classList.toggle("active", state.stage === "question" && state.activeTeam === teamId);
+    view.card.classList.toggle("active", state.stage === "question" && state.activeTeam === teamId
+      && !(state.round === 4 && state.r4?.phase === "armed"));
     const remaining = state.paused && state.activeTeam === teamId
       ? state.pauseRemaining?.mainMs ?? state.mainRemainingMs[teamId]
       : state.mainDeadline != null && state.activeTeam === teamId
@@ -90,9 +108,10 @@ function render() {
         : state.mainRemainingMs[teamId];
     view.clock.textContent = displaySeconds(now + remaining, now);
     view.lifelines.textContent = ["S", "I", "M"].filter(key => team.lifelines[key]).join(" · ") || "None";
+    $(`team${teamId}Score`).textContent = state.round >= 4 ? String(team.points || 0) : "—";
     const slot = state.playerSlots?.[teamId] || null;
-    view.join.classList.toggle("hidden", !!slot);
-    if (!slot) {
+    view.join.classList.toggle("hidden", !!slot || isFinal);
+    if (!slot && !isFinal) {
       const epoch = state.playerSlotEpoch?.[teamId] || 0;
       const joinUrl = new URL("player-somethings-missing.html", window.location.href);
       joinUrl.searchParams.set("team", teamId);
@@ -104,12 +123,12 @@ function render() {
     }
   }
 
-  if (state.currentQuestion) {
+  if (state.currentQuestion && !(isFinal && state.stage === "finalReady")) {
     elements.questionImage.src = state.currentQuestion.image;
     elements.questionImage.alt = `Question ${state.currentQuestion.id}`;
     elements.questionImage.classList.remove("hidden");
     elements.emptyQuestion.classList.add("hidden");
-    elements.answerReveal.textContent = `ANSWER: ${state.currentQuestion.answer}`;
+    elements.answerReveal.textContent = `ANSWER: ${state.currentQuestion.answer || ""}`;
     elements.answerReveal.classList.toggle("hidden", !state.revealed);
     elements.choicePanel.replaceChildren();
     if (state.lifeline?.type === "M" && hasChoices(state.currentQuestion)) {
@@ -150,6 +169,21 @@ function render() {
       ? `Clock expired. Time bonus: $${state.roundBonus.toLocaleString("en-US")}.`
       : "Round ended."
   }[state.stage] || "");
+  if (state.round === 4 && state.stage === "question") {
+    elements.questionStatus.textContent = state.r4?.phase === "armed" ? "First buzz wins."
+      : state.r4?.phase === "steal" ? `${state.teams[state.activeTeam].name} has the steal.`
+        : `${state.teams[state.activeTeam].name} buzzed first.`;
+  } else if (isFinal) {
+    elements.questionStatus.textContent = state.final?.payout
+      ? `Final payout $${state.final.payout.total.toLocaleString("en-US")} including guarantee $${state.final.payout.guarantee.toLocaleString("en-US")}.`
+      : "Solve all six missing items.";
+  }
+  $("finalLabel").textContent = isFinal ? "FINAL ITEMS" : "FINAL ITEMS · RESERVED";
+  document.querySelectorAll("#finalSlots span").forEach((item, index) => {
+    const solved = isFinal && (state.final?.solved || []).includes(index);
+    item.classList.toggle("solved", solved);
+    item.textContent = solved ? state.currentQuestion?.items?.[index] || `${index + 1} ✓` : String(index + 1);
+  });
   if (state.lastCommandError) {
     elements.questionStatus.textContent += ` ${state.lastCommandError}`;
   }
@@ -160,13 +194,13 @@ async function loadQuestions() {
   if (!response.ok) throw new Error(`Could not load question bank (${response.status})`);
   const data = await response.json();
   if (data.schemaVersion !== 1 || !data.rounds) throw new Error("Unsupported question bank format");
-  questions = data.rounds;
+  questions = { ...data.rounds, final: data.final };
 }
 
 async function processCommand(snapshot) {
   const key = snapshot.key;
   const command = snapshot.val();
-  const state = await readState();
+  let state = await readState();
   if (!state) throw new Error("Game state is missing");
   if (command.type === "claimEngine") {
     if (command.engineUid !== currentAuthUid()) return;
@@ -189,6 +223,7 @@ async function processCommand(snapshot) {
     render();
     subscribeCommands();
     subscribePlayerCommands();
+    subscribeBuzz();
     return;
   }
   if (state.engineUid !== currentAuthUid()) return;
@@ -196,13 +231,32 @@ async function processCommand(snapshot) {
     await removeCommand(key);
     return;
   }
-  const next = applyCommand(state, command, serverNow(), questions);
+  if (state.round === 4 && state.r4?.phase === "armed") {
+    const buzz = await readBuzz(state.r4.questionKey);
+    if (buzz) state = applyBuzz(state, buzz, Math.max(serverNow(), buzz.buzzedAt));
+  }
+  const next = applyCommand(state, command.type === "startQuestion" ? { ...command, questionKey: key } : command, serverNow(), questions);
   next.lastCommandKey = key;
   next.updatedAt = serverNow();
   await writeState(next);
   currentState = next;
   render();
   await removeCommand(key);
+  if (next.round === 4 && next.r4?.phase === "armed") {
+    const buzz = await readBuzz(next.r4.questionKey);
+    if (buzz) await processBuzz(buzz);
+  }
+}
+
+async function processBuzz(buzz) {
+  const state = await readState();
+  if (!state || state.engineUid !== currentAuthUid()) return;
+  const next = applyBuzz(state, buzz, Math.max(serverNow(), buzz.buzzedAt));
+  if (JSON.stringify(next) === JSON.stringify(state)) return;
+  next.updatedAt = serverNow();
+  await writeState(next);
+  currentState = next;
+  render();
 }
 
 async function processPlayerCommand(uid, snapshot) {
@@ -242,6 +296,13 @@ function subscribePlayerCommands() {
   }, showError);
 }
 
+function subscribeBuzz() {
+  if (unsubscribeBuzz) unsubscribeBuzz();
+  unsubscribeBuzz = subscribeToBuzz(snapshot => {
+    enqueue(() => processBuzz(snapshot.val()));
+  }, showError);
+}
+
 async function start() {
   try {
     await authReady;
@@ -259,14 +320,17 @@ async function start() {
     }, showError);
     subscribeCommands();
     subscribePlayerCommands();
+    subscribeBuzz();
     window.setInterval(() => {
       render();
-      if (!currentState || currentState.engineUid !== currentAuthUid() || currentState.stage !== "question" || currentState.paused || tickQueued) return;
+      if (!currentState || currentState.engineUid !== currentAuthUid() || currentState.paused || tickQueued) return;
       const now = serverNow();
-      const timeIsUp = (currentState.mainDeadline != null && now >= currentState.mainDeadline)
+      const timeIsUp = (currentState.stage === "finalPreview" && now >= currentState.final.previewDeadline)
+        || (currentState.stage === "finalCountdown" && now >= currentState.final.deadline)
+        || (currentState.stage === "question" && ((currentState.mainDeadline != null && now >= currentState.mainDeadline)
         || (currentState.lifeline
           ? currentState.lifeline.deadline != null && now >= currentState.lifeline.deadline + 500
-          : currentState.questionDeadline != null && now >= currentState.questionDeadline + 500);
+          : currentState.questionDeadline != null && now >= currentState.questionDeadline + 500)));
       if (!timeIsUp) return;
       tickQueued = true;
       enqueue(async () => {

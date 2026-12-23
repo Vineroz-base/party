@@ -1,5 +1,5 @@
 import { authReady, serverNow, submitMasterCommand, subscribeToEngineCandidate, subscribeToEngineClaimResult, subscribeToState } from "./somethings-missing-firebase.mjs";
-import { displaySeconds, hasChoices } from "./somethings-missing-engine.mjs";
+import { displaySeconds, finalRemaining, hasChoices } from "./somethings-missing-engine.mjs";
 
 const $ = id => document.getElementById(id);
 const pinInput = $("pinInput");
@@ -42,16 +42,17 @@ function authorized() {
 function updateButtons() {
   const unlocked = authorized() && !busy;
   saveSetup.disabled = !unlocked || !pinInput.value;
-  controls.startQuestion.disabled = !unlocked || gameState?.stage !== "ready";
-  controls.correctAnswer.disabled = !unlocked || gameState?.stage !== "question";
-  controls.wrongAnswer.disabled = !unlocked || gameState?.stage !== "question";
+  controls.startQuestion.disabled = !unlocked || gameState?.stage !== "ready" || gameState?.round >= 5;
+  const canJudge = gameState?.stage === "question" && (gameState.round !== 4 || ["answer", "steal"].includes(gameState.r4?.phase));
+  controls.correctAnswer.disabled = !unlocked || !canJudge;
+  controls.wrongAnswer.disabled = !unlocked || !canJudge;
   controls.revealAnswer.disabled = !unlocked || !gameState?.currentQuestion || gameState.revealed;
   controls.nextQuestion.disabled = !unlocked || gameState?.stage !== "resolved";
   controls.undoAnswer.disabled = !unlocked || !gameState?.lastUndo || gameState?.stage === "question";
   controls.pauseClocks.disabled = !unlocked || gameState?.stage !== "question" || gameState?.paused;
   controls.resumeClocks.disabled = !unlocked || gameState?.stage !== "question" || !gameState?.paused;
-  controls.endRound.disabled = !unlocked || !["ready", "question", "resolved"].includes(gameState?.stage);
-  controls.nextRound.disabled = !unlocked || gameState?.stage !== "roundComplete" || gameState?.round >= 3;
+  controls.endRound.disabled = !unlocked || gameState?.round >= 4 || !["ready", "question", "resolved"].includes(gameState?.stage);
+  controls.nextRound.disabled = !unlocked || gameState?.stage !== "roundComplete" || gameState?.round >= 5;
   $("claimEngine").disabled = !unlocked || !gameState?.masterPinHash || !candidateUid || candidateUid === gameState?.engineUid;
   for (const team of ["A", "B"]) {
     $(`releaseSlot${team}`).disabled = !unlocked || gameState?.stage === "question" || !gameState?.playerSlots?.[team];
@@ -62,6 +63,7 @@ function updateButtons() {
     const key = button.dataset.lifeline;
     const team = gameState?.teams?.[gameState.activeTeam];
     button.disabled = !unlocked || gameState?.stage !== "question" || gameState?.paused || !!gameState?.lifeline
+      || (gameState.round === 4 && !["answer", "steal"].includes(gameState.r4?.phase))
       || !team?.lifelines?.[key] || !!team?.lifelinesUsedThisRound
       || (key === "M" && !hasChoices(gameState?.currentQuestion));
   });
@@ -75,22 +77,39 @@ function updateButtons() {
         ? `${gameState.lifeline.type} selected: clocks are paused. Start its 30-second clock when ready.`
         : `${gameState.lifeline.type} clock is running.`
     : "";
+  $("r4WinnerControls").classList.toggle("hidden", gameState?.stage !== "r4PickWinner");
+  $("pickWinnerA").disabled = $("pickWinnerB").disabled = !unlocked || gameState?.stage !== "r4PickWinner";
+  $("finalControls").classList.toggle("hidden", gameState?.round !== 5);
+  $("startFinal").disabled = !unlocked || gameState?.stage !== "finalReady";
+  document.querySelectorAll("[data-final-item]").forEach(button => {
+    const index = Number(button.dataset.finalItem);
+    button.textContent = gameState?.currentQuestion?.items?.[index] || `Item ${index + 1}`;
+    button.disabled = !unlocked || !["finalPreview", "finalCountdown"].includes(gameState?.stage)
+      || (gameState?.final?.solved || []).includes(index);
+  });
 }
 
 function render() {
   if (!gameState) return;
   const teamA = gameState.teams.A;
   const teamB = gameState.teams.B;
-  $("roundHeading").textContent = `Round ${gameState.round}`;
+  $("roundHeading").textContent = gameState.round === 5 ? "Final" : `Round ${gameState.round}`;
   $("activeTeamLabel").textContent = gameState.teams[gameState.activeTeam].name;
   $("questionSummary").textContent = gameState.currentQuestion
-    ? `${gameState.currentQuestion.id}: ${gameState.currentQuestion.answer}${gameState.paused ? " · CLOCKS PAUSED" : ""}`
+    ? `${gameState.currentQuestion.id}: ${gameState.currentQuestion.answer || (gameState.currentQuestion.items || []).join(", ")}${gameState.paused ? " · CLOCKS PAUSED" : ""}`
     : gameState.stage === "roundComplete" ? `Round ended (${gameState.roundEndReason}).` : "No question running";
   const slots = gameState.playerSlots || {};
   const slotA = slots.A ? "claimed" : "empty";
   const slotB = slots.B ? "claimed" : "empty";
   $("teamSummary").textContent = `${teamA.name}: $${teamA.money.toLocaleString("en-US")} · ${teamB.name}: $${teamB.money.toLocaleString("en-US")} · Player slots: A ${slotA}, B ${slotB}`;
   const now = serverNow();
+  if (gameState.final) {
+    const f = gameState.final;
+    const remaining = f.payout ? f.payout.total : f.deadline ? finalRemaining(f, now) : f.jackpot;
+    $("finalSummary").textContent = f.payout
+      ? `Final payout: $${remaining.toLocaleString("en-US")} (includes $${f.payout.guarantee.toLocaleString("en-US")} guarantee)`
+      : `Jackpot: $${remaining.toLocaleString("en-US")} · solved ${(f.solved || []).length}/6`;
+  }
   const activeClock = gameState.paused
     ? gameState.pauseRemaining?.mainMs ?? gameState.mainRemainingMs[gameState.activeTeam]
     : gameState.mainDeadline != null
@@ -128,7 +147,9 @@ async function send(type, details = {}) {
   busy = true;
   updateButtons();
   try {
-    await submitMasterCommand({ type, ...details }, currentPinHash, key => {
+    const r4Attempt = gameState?.round === 4 && ["judgeCorrect", "judgeWrong", "useLifeline", "startLifelineClock"].includes(type)
+      ? { questionKey: gameState.r4?.questionKey, r4Phase: gameState.r4?.phase } : {};
+    await submitMasterCommand({ type, ...details, ...r4Attempt }, currentPinHash, key => {
       pendingCommandKey = key;
       setStatus("Command queued; waiting for the game engine.");
     });
@@ -191,6 +212,12 @@ $("subtractMoney").addEventListener("click", () => send("adjustMoney", {
 $("claimEngine").addEventListener("click", () => send("claimEngine", { engineUid: candidateUid }));
 $("releaseSlotA").addEventListener("click", () => send("releasePlayerSlot", { team: "A" }));
 $("releaseSlotB").addEventListener("click", () => send("releasePlayerSlot", { team: "B" }));
+$("pickWinnerA").addEventListener("click", () => send("pickR4Winner", { team: "A" }));
+$("pickWinnerB").addEventListener("click", () => send("pickR4Winner", { team: "B" }));
+$("startFinal").addEventListener("click", () => send("startFinal"));
+document.querySelectorAll("[data-final-item]").forEach(button => {
+  button.addEventListener("click", () => send("solveFinalItem", { index: Number(button.dataset.finalItem) }));
+});
 
 document.querySelectorAll("[data-lifeline]").forEach(button => {
   button.addEventListener("click", () => send("useLifeline", { lifeline: button.dataset.lifeline }));

@@ -35,6 +35,29 @@
       <p id="engineCandidateStatus" class="muted">No new game screen waiting.</p>
     </section>
 
+    <section id="r4WinnerControls" class="control-card hidden">
+      <h2>R4: choose winner</h2>
+      <p class="muted">The question bank is exhausted. Choose the winner.</p>
+      <div class="button-grid">
+        <button id="pickWinnerA" class="button primary" disabled>Team A wins</button>
+        <button id="pickWinnerB" class="button primary" disabled>Team B wins</button>
+      </div>
+    </section>
+
+    <section id="finalControls" class="control-card hidden">
+      <h2>Final</h2>
+      <p id="finalSummary" class="muted"></p>
+      <button id="startFinal" class="button primary" disabled>Start Final</button>
+      <div id="finalItemButtons" class="button-grid three">
+        <button data-final-item="0" class="button secondary" disabled>Item 1</button>
+        <button data-final-item="1" class="button secondary" disabled>Item 2</button>
+        <button data-final-item="2" class="button secondary" disabled>Item 3</button>
+        <button data-final-item="3" class="button secondary" disabled>Item 4</button>
+        <button data-final-item="4" class="button secondary" disabled>Item 5</button>
+        <button data-final-item="5" class="button secondary" disabled>Item 6</button>
+      </div>
+    </section>
+
     <section class="control-card">
       <h2>Player slots</h2>
       <p class="muted">Release is unavailable while a question is running. The player must scan the updated QR code to claim again.</p>

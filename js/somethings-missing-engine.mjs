@@ -22,7 +22,7 @@ export function createInitialState(questions = [], engineUid = null) {
     round: 1,
     questionIndex: 0,
     questionCountByRound: Object.fromEntries(
-      Object.entries(questions).map(([round, items]) => [round, items.length])
+      Object.entries(questions).filter(([, items]) => Array.isArray(items)).map(([round, items]) => [round, items.length])
     ),
     startingTeam: "A",
     activeTeam: "A",
@@ -99,6 +99,165 @@ export function finalPayout(jackpot, remainingJackpot, solvedCount, duringPrevie
   return { guarantee, finalPrize: Math.round(finalPrize), total: guarantee + Math.round(finalPrize) };
 }
 
+export function finalDurationMs(jackpot) {
+  return (jackpot <= 30_000 ? 60 : jackpot <= 40_000 ? 70 : jackpot <= 50_000 ? 80 : 90) * 1000;
+}
+
+export function finalRemaining(final, now) {
+  return drainedJackpot(final.jackpot, Math.max(0, now - final.previewDeadline), final.durationMs);
+}
+
+function completeR4(state, winner) {
+  const before = state.questionUndoBase || snapshotUndo(state);
+  state.teams = transferR4LeaderAmount(state.teams, winner, state.r4.leaderAmount);
+  state.r4.winner = winner;
+  state.stage = "roundComplete";
+  state.roundEndReason = "winner";
+  state.lastUndo = { teams: before.teams, mainRemainingMs: clone(state.mainRemainingMs), r4Winner: true };
+  state.questionDeadline = null;
+  state.lifeline = null;
+}
+
+function finishR4Answer(state, correct, at) {
+  state.lifeline = null;
+  state.questionDeadline = null;
+  state.paused = false;
+  state.pauseRemaining = null;
+  if (!correct && state.r4.phase === "answer") {
+    state.activeTeam = otherTeam(state.activeTeam);
+    state.r4.phase = "steal";
+    state.r4.answerStartedAt = at;
+    state.questionDeadline = at + 5_000;
+    return;
+  }
+  if (correct) state.teams[state.activeTeam].points += 1;
+  state.stage = "resolved";
+  state.r4.phase = "resolved";
+  state.revealed = true;
+  state.lastAnswerCorrect = correct;
+  const { A, B } = state.teams;
+  const played = state.questionIndex + 1;
+  const winner = A.points >= 3 || (played >= 5 && A.points > B.points) ? "A"
+    : B.points >= 3 || (played >= 5 && B.points > A.points) ? "B" : null;
+  if (winner) completeR4(state, winner);
+}
+
+function finishFinal(state, now, solved) {
+  const f = state.final;
+  const payout = finalPayout(f.jackpot, finalRemaining(f, now), solved ? 6 : 0, now < f.previewDeadline);
+  f.payout = payout;
+  f.completedAt = now;
+  state.stage = "finalComplete";
+}
+
+function applyR4At(state, command, now, questions) {
+  switch (command.type) {
+    case "startQuestion": {
+      if (state.stage !== "ready") return true;
+      const question = (questions["4"] || [])[state.questionIndex];
+      if (!question) {
+        state.stage = "r4PickWinner";
+        return true;
+      }
+      if (typeof command.questionKey !== "string" || !command.questionKey) return true;
+      state.currentQuestion = clone(question);
+      state.questionUndoBase = snapshotUndo(state);
+      state.r4.questionKey = command.questionKey;
+      state.r4.phase = "armed";
+      state.stage = "question";
+      state.revealed = false;
+      state.questionDeadline = null;
+      state.lifeline = null;
+      state.lastUndo = null;
+      return true;
+    }
+    case "judgeCorrect":
+    case "judgeWrong": {
+      if (state.stage !== "question" || !["answer", "steal"].includes(state.r4.phase) || state.paused
+        || now < state.r4.answerStartedAt) return true;
+      const deadline = state.lifeline ? state.lifeline.deadline : state.questionDeadline;
+      if (state.lifeline && state.lifeline.type !== "M" && deadline == null) return true;
+      if (command.type === "judgeCorrect" && state.lifeline?.type !== "M"
+        && !canAcceptMasterCorrect(deadline, now)) return true;
+      finishR4Answer(state, command.type === "judgeCorrect", command.type === "judgeWrong" && deadline != null
+        ? Math.min(now, deadline) : now);
+      return true;
+    }
+    case "useLifeline": {
+      if (state.stage !== "question" || state.paused || state.lifeline
+        || !["answer", "steal"].includes(state.r4.phase)
+        || state.questionDeadline == null || now < state.r4.answerStartedAt || now >= state.questionDeadline) return true;
+      if (!LIFELINE_RULES[command.lifeline] || (command.lifeline === "M" && !hasChoices(state.currentQuestion))) return true;
+      if (!consumeLifeline(state.teams[state.activeTeam], command.lifeline)) return true;
+      state.questionDeadline = null;
+      state.lifeline = { type: command.lifeline, deadline: null };
+      return true;
+    }
+    case "nextQuestion":
+      if (state.stage !== "resolved") return true;
+      state.questionIndex += 1;
+      state.currentQuestion = null;
+      state.questionUndoBase = null;
+      state.revealed = false;
+      state.lastUndo = null;
+      state.r4.phase = null;
+      state.r4.questionKey = null;
+      state.stage = (questions["4"] || [])[state.questionIndex] ? "ready" : "r4PickWinner";
+      return true;
+    case "pickR4Winner":
+      if (state.stage === "r4PickWinner" && ["A", "B"].includes(command.team)) completeR4(state, command.team);
+      return true;
+    case "nextRound":
+      if (state.stage !== "roundComplete" || !state.r4.winner || !questions.final) return true;
+      state.round = 5;
+      state.stage = "finalReady";
+      state.currentQuestion = clone(questions.final);
+      state.revealed = false;
+      state.lastUndo = null;
+      state.final = { team: state.r4.winner, jackpot: state.teams.A.money + state.teams.B.money, solved: [] };
+      return true;
+    case "endRound":
+      return true;
+    default:
+      return false;
+  }
+}
+
+function applyFinalAt(state, command, now) {
+  if (command.type === "startFinal") {
+    if (state.stage !== "finalReady") return true;
+    state.final.durationMs = finalDurationMs(state.final.jackpot);
+    state.final.previewDeadline = now + 10_000;
+    state.final.deadline = state.final.previewDeadline + state.final.durationMs;
+    state.stage = "finalPreview";
+    return true;
+  }
+  if (command.type === "solveFinalItem") {
+    state.final.solved ||= [];
+    if (!["finalPreview", "finalCountdown"].includes(state.stage)
+      || !Number.isInteger(command.index) || command.index < 0 || command.index >= 6
+      || state.final.solved.includes(command.index)) return true;
+    state.final.solved.push(command.index);
+    if (state.final.solved.length === 6) finishFinal(state, now, true);
+    return true;
+  }
+  return false;
+}
+
+export function applyBuzz(input, buzz, now) {
+  const state = clone(input);
+  if (state.round !== 4 || state.stage !== "question" || state.r4?.phase !== "armed"
+    || state.paused || buzz?.questionKey !== state.r4.questionKey
+    || !["A", "B"].includes(buzz.team) || !Number.isFinite(buzz.buzzedAt)
+    || buzz.buzzedAt > now || state.playerSlots?.[buzz.team]?.uid !== buzz.uid
+    || state.playerSlots?.[buzz.team]?.tokenHash !== buzz.tokenHash) return state;
+  state.activeTeam = buzz.team;
+  state.r4.phase = "answer";
+  state.r4.answerStartedAt = buzz.buzzedAt;
+  state.questionDeadline = buzz.buzzedAt + 5_000;
+  return advanceTime(state, now);
+}
+
 function pauseMainClock(state, now) {
   if (state.paused && state.pauseRemaining?.mainMs != null) {
     state.mainRemainingMs[state.activeTeam] = state.pauseRemaining.mainMs;
@@ -163,6 +322,8 @@ function finishRound(state, reason) {
 }
 
 function applyAt(state, command, now, questions) {
+  if (state.round === 4 && applyR4At(state, command, now, questions)) return state;
+  if (state.round === 5 && applyFinalAt(state, command, now)) return state;
   switch (command.type) {
     case "setup": {
       if (state.stage !== "ready") return state;
@@ -249,7 +410,19 @@ function applyAt(state, command, now, questions) {
       }
       return state;
     case "nextRound": {
-      if (state.stage !== "roundComplete" || state.round >= 3) return state;
+      if (state.stage !== "roundComplete" || state.round >= 4) return state;
+      if (state.round === 3) {
+        state.round = 4;
+        state.stage = "ready";
+        state.questionIndex = 0;
+        state.currentQuestion = null;
+        state.revealed = false;
+        state.lastUndo = null;
+        state.teams.A.points = state.teams.B.points = 0;
+        state.teams.A.lifelinesUsedThisRound = state.teams.B.lifelinesUsedThisRound = false;
+        state.r4 = { phase: null, leaderAmount: Math.max(state.teams.A.money, state.teams.B.money), questionKey: null };
+        return state;
+      }
       state.round += 1;
       state.questionIndex = 0;
       state.stage = "ready";
@@ -305,6 +478,10 @@ function applyAt(state, command, now, questions) {
       if (state.stage === "question" || !state.lastUndo) return state;
       state.teams = state.lastUndo.teams;
       state.mainRemainingMs = state.lastUndo.mainRemainingMs;
+      if (state.round === 4 && state.lastUndo.r4Winner) {
+        state.r4.winner = null;
+        state.stage = "r4PickWinner";
+      }
       state.lastUndo = null;
       return state;
     }
@@ -332,6 +509,19 @@ function applyAt(state, command, now, questions) {
 
 export function advanceTime(input, now) {
   const state = clone(input);
+  if (state.round === 5 && ["finalPreview", "finalCountdown"].includes(state.stage)) {
+    if (now >= state.final.deadline) finishFinal(state, state.final.deadline, false);
+    else if (now >= state.final.previewDeadline) state.stage = "finalCountdown";
+    return state;
+  }
+  if (state.round === 4 && state.stage === "question" && !state.paused) {
+    const deadline = state.lifeline ? state.lifeline.deadline : state.questionDeadline;
+    if (deadline != null && now >= deadline + ANSWER_GRACE_MS) {
+      finishR4Answer(state, false, deadline);
+      return advanceTime(state, now);
+    }
+    return state;
+  }
   if (state.stage !== "question" || state.paused) return state;
   const deadline = state.lifeline ? state.lifeline.deadline : state.questionDeadline;
   const questionExpiry = deadline == null ? Infinity : deadline + ANSWER_GRACE_MS;
@@ -364,6 +554,13 @@ export function applyCommand(input, command, now, questions = {}) {
   } else if (command.pinHash !== state.masterPinHash) {
     state.lastCommandAccepted = false;
     state.lastCommandError = "Master PIN rejected.";
+    return advanceTime(state, now);
+  }
+  if (state.round === 4 && ["judgeCorrect", "judgeWrong", "useLifeline", "startLifelineClock"].includes(command.type)
+    && (state.stage !== "question" || command.questionKey !== state.r4?.questionKey || command.r4Phase !== state.r4?.phase)) {
+    state.lastCommandAccepted = false;
+    state.lastCommandError = "That answer attempt is no longer active.";
+    state.updatedAt = now;
     return advanceTime(state, now);
   }
   const before = JSON.stringify(state);
@@ -427,7 +624,7 @@ export function applyPlayerCommand(input, command, now, questions = {}) {
   if (!slot || slot.uid !== command.uid || slot.tokenHash !== command.tokenHash) {
     return reject("This phone no longer owns the team slot. Scan the current QR code.");
   }
-  if (command.type !== "useLifeline" || state.activeTeam !== team) {
+  if (state.round >= 4 || command.type !== "useLifeline" || state.activeTeam !== team) {
     return reject("It is not this team's turn.");
   }
 

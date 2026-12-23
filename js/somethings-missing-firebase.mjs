@@ -31,6 +31,7 @@ export const authReady = signInAnonymously(auth);
 export const stateRef = ref(database, "somethingsMissing/state");
 export const masterCommandRef = ref(database, "somethingsMissing/commands/master");
 const playerCommandsRef = ref(database, "somethingsMissing/commands/players");
+const buzzRef = ref(database, "somethingsMissing/buzz");
 const engineCandidateRef = ref(database, "somethingsMissing/engineCandidate");
 const engineClaimResultRef = ref(database, "somethingsMissing/engineClaimResult");
 let serverTimeOffset = 0;
@@ -107,6 +108,24 @@ export function subscribeToPlayerCommands(callback, onError) {
       });
     });
   }, onError);
+}
+
+export function subscribeToBuzz(callback, onError) {
+  return onChildAdded(buzzRef, callback, onError);
+}
+
+export async function readBuzz(questionKey) {
+  const snapshot = await get(ref(database, `somethingsMissing/buzz/${questionKey}`));
+  return snapshot.exists() ? snapshot.val() : null;
+}
+
+export async function submitBuzz(questionKey, team, tokenHash) {
+  const uid = currentAuthUid();
+  if (!uid) throw new Error("Player authentication is not ready.");
+  return runTransaction(ref(database, `somethingsMissing/buzz/${questionKey}`), current => {
+    if (current !== null) return;
+    return { questionKey, team, tokenHash, uid, buzzedAt: serverTimestamp() };
+  }, { applyLocally: false });
 }
 
 export async function submitPlayerCommand(command, onQueued) {

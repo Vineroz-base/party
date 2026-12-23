@@ -124,7 +124,9 @@ h1 { margin-bottom: var(--space-0); font-size: var(--font-size-title); }
 .question-status { margin: var(--space-0); color: var(--color-text); font-size: var(--font-size-eyebrow); text-align: center; }
 .final-reserve { display: flex; min-height: var(--final-reserve-height); align-items: center; justify-content: space-between; gap: var(--space-3); color: var(--color-muted); font-size: var(--font-size-eyebrow); }
 .final-slots { display: flex; gap: var(--space-2); }
-.final-slots i { display: block; width: var(--final-slot-size); aspect-ratio: var(--slot-aspect-ratio); border: var(--border-thin) dashed var(--color-line-light); border-radius: var(--radius-small); }
+.final-slots span { display: grid; min-width: var(--final-slot-size); min-height: var(--final-slot-size); place-items: center; padding: var(--space-1); border: var(--border-thin) dashed var(--color-line-light); border-radius: var(--radius-small); }
+.final-slots span.solved { color: var(--color-answer-text); background: var(--color-answer); border-color: var(--color-accent); }
+#buzzButton { width: 100%; margin-top: var(--space-5); min-height: var(--master-button-height); font-size: var(--font-size-title); }
 
 .master-screen { max-width: var(--master-max-width); margin: var(--space-0) auto; padding-bottom: var(--space-7); }
 .master-header { padding: var(--space-5) var(--space-master-page); }

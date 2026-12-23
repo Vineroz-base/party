@@ -606,6 +606,80 @@
           "Edit option C for R3 Q20"
         ]
       }
+    ],
+    "4": [
+      {
+        "id": "r4-q01",
+        "image": "questions/images/r4-q01-placeholder.svg",
+        "answer": "Edit answer for R4 Q01",
+        "choices": [
+          "Edit option A for R4 Q01",
+          "Edit option B for R4 Q01",
+          "Edit option C for R4 Q01"
+        ]
+      },
+      {
+        "id": "r4-q02",
+        "image": "questions/images/r4-q02-placeholder.svg",
+        "answer": "Edit answer for R4 Q02",
+        "choices": [
+          "Edit option A for R4 Q02",
+          "Edit option B for R4 Q02",
+          "Edit option C for R4 Q02"
+        ]
+      },
+      {
+        "id": "r4-q03",
+        "image": "questions/images/r4-q03-placeholder.svg",
+        "answer": "Edit answer for R4 Q03",
+        "choices": [
+          "Edit option A for R4 Q03",
+          "Edit option B for R4 Q03",
+          "Edit option C for R4 Q03"
+        ]
+      },
+      {
+        "id": "r4-q04",
+        "image": "questions/images/r4-q04-placeholder.svg",
+        "answer": "Edit answer for R4 Q04",
+        "choices": [
+          "Edit option A for R4 Q04",
+          "Edit option B for R4 Q04",
+          "Edit option C for R4 Q04"
+        ]
+      },
+      {
+        "id": "r4-q05",
+        "image": "questions/images/r4-q05-placeholder.svg",
+        "answer": "Edit answer for R4 Q05",
+        "choices": [
+          "Edit option A for R4 Q05",
+          "Edit option B for R4 Q05",
+          "Edit option C for R4 Q05"
+        ]
+      },
+      {
+        "id": "r4-q06",
+        "image": "questions/images/r4-q06-placeholder.svg",
+        "answer": "Edit answer for R4 Q06",
+        "choices": [
+          "Edit option A for R4 Q06",
+          "Edit option B for R4 Q06",
+          "Edit option C for R4 Q06"
+        ]
+      }
+    ]
+  },
+  "final": {
+    "id": "final-01",
+    "image": "questions/images/final-01-placeholder.svg",
+    "items": [
+      "Edit final item 1",
+      "Edit final item 2",
+      "Edit final item 3",
+      "Edit final item 4",
+      "Edit final item 5",
+      "Edit final item 6"
     ]
   }
 }

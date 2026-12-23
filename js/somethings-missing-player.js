@@ -1,4 +1,4 @@
-import { authReady, currentAuthUid, submitPlayerCommand, subscribeToState } from "./somethings-missing-firebase.mjs";
+import { authReady, currentAuthUid, submitBuzz, submitPlayerCommand, subscribeToState } from "./somethings-missing-firebase.mjs";
 import { hasChoices } from "./somethings-missing-engine.mjs";
 
 const $ = id => document.getElementById(id);
@@ -9,6 +9,7 @@ const validTeam = ["A", "B"].includes(team) && Number.isSafeInteger(qrEpoch) && 
 const heading = $("playerTeamHeading");
 const status = $("playerStatus");
 const controls = $("playerControls");
+const buzzButton = $("buzzButton");
 const connection = $("connectionStatus");
 let uid = null;
 let tokenHash = null;
@@ -17,6 +18,8 @@ let claimSubmitted = false;
 let pendingCommandKey = null;
 let completedMessage = null;
 let busy = false;
+let buzzPending = false;
+let buzzMessage = "";
 
 function setStatus(message, isError = false) {
   status.textContent = message;
@@ -33,7 +36,7 @@ async function hashToken(token) {
 }
 
 async function claimSlot(state) {
-  if (claimSubmitted || !validTeam || !uid || !state) return;
+  if (claimSubmitted || !validTeam || !uid || !state || state.round >= 5) return;
   claimSubmitted = true;
   const currentEpoch = state.playerSlotEpoch?.[team] || 0;
   if (currentEpoch !== qrEpoch) return;
@@ -90,12 +93,21 @@ function render() {
   const slot = gameState?.playerSlots?.[team] || null;
   const ownsSlot = !!slot && slot.uid === uid && slot.tokenHash === tokenHash && epochMatches;
   const result = commandResult();
-  controls.classList.toggle("hidden", !ownsSlot);
+  controls.classList.toggle("hidden", !ownsSlot || gameState?.round >= 4);
+  buzzButton.classList.toggle("hidden", !ownsSlot || gameState?.round !== 4);
+  buzzButton.disabled = !ownsSlot || busy || buzzPending || gameState?.stage !== "question"
+    || gameState?.r4?.phase !== "armed" || gameState?.paused;
 
   if (!gameState) {
     setStatus("Connecting to the game.");
   } else if (!epochMatches) {
     setStatus("This QR code is out of date. Scan the current code on the game screen.");
+  } else if (gameState.round === 5) {
+    setStatus("The Final is played on the game screen; phones are not needed.");
+  } else if (ownsSlot && gameState.round === 4) {
+    setStatus(buzzMessage || (gameState.r4?.phase === "armed" ? "Buzz when you know the answer."
+      : gameState.r4?.phase === "steal" ? `${gameState.teams[gameState.activeTeam].name} has the steal.`
+        : "Buzzers locked. Follow the game screen."));
   } else if (ownsSlot) {
     setStatus(completedMessage || "Slot connected. Lifelines are available during your team's turn.");
   } else if (slot) {
@@ -105,6 +117,26 @@ function render() {
   } else {
     setStatus(completedMessage || (claimSubmitted ? "Waiting for the game screen to confirm the claim." : "Claiming this team slot…"), !!completedMessage);
   }
+
+  async function buzz() {
+    if (buzzButton.disabled) return;
+    const key = gameState.r4.questionKey;
+    buzzMessage = "";
+    buzzPending = true;
+    render();
+    try {
+      const result = await submitBuzz(key, team, tokenHash);
+      if (!result.committed) buzzMessage = "Another team buzzed first.";
+    } catch (error) {
+      console.error("Buzz failed:", error);
+      buzzMessage = `Buzz failed: ${error.message || error}`;
+    } finally {
+      buzzPending = false;
+      render();
+    }
+  }
+
+  buzzButton.addEventListener("click", buzz);
 
   const teamState = gameState?.teams?.[team];
   const canChoose = ownsSlot && !busy && !pendingCommandKey && gameState?.stage === "question" && !gameState.paused
@@ -159,7 +191,9 @@ async function start() {
     uid = currentAuthUid();
     connection.textContent = "Connected";
     subscribeToState(snapshot => {
+      const previousKey = gameState?.r4?.questionKey;
       gameState = snapshot.val();
+      if (previousKey !== gameState?.r4?.questionKey) buzzMessage = "";
       render();
       void claimSlot(gameState);
       render();

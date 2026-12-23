@@ -1,38 +1,15 @@
---- supplied-live-rules
-+++ merged-rules
-@@ -13,6 +13,35 @@
-         ".read": true,
-         ".write": "auth != null"
-       }
-+    },
-+    "somethingsMissing": {
-+      ".read": "auth != null",
-+      "state": {
-+        ".write": "auth != null && newData.child('engineUid').val() == auth.uid && (!data.exists() || data.child('engineUid').val() == auth.uid || (root.child('somethingsMissing/engineCandidate/uid').val() == auth.uid && root.child('somethingsMissing/commands/master').child(newData.child('lastCommandKey').val()).child('type').val() == 'claimEngine' && root.child('somethingsMissing/commands/master').child(newData.child('lastCommandKey').val()).child('engineUid').val() == auth.uid))",
-+        ".validate": "newData.hasChildren(['schemaVersion', 'stage', 'round', 'teams', 'engineUid'])"
-+      },
-+      "commands": {
-+        "master": {
-+          "$commandId": {
-+            ".write": "auth != null",
-+            ".validate": "newData.hasChildren(['type', 'requestedAt', 'pinHash'])"
-+          }
-+        },
-+        "players": {
-+          "$uid": {
-+            ".write": "auth != null && (auth.uid == $uid || auth.uid == root.child('somethingsMissing/state/engineUid').val())",
-+            "$commandId": {
-+              ".validate": "newData.hasChildren(['type', 'team', 'uid', 'tokenHash', 'slotEpoch', 'requestedAt']) && newData.child('uid').val() == $uid"
-+            }
-+          }
+--- user-supplied-current-live-rules
++++ merged-m3-rules
+@@ -36,6 +36,12 @@
+           }
+         }
+       },
++      "buzz": {
++        "$questionKey": {
++          ".write": "auth != null && !data.exists() && root.child('somethingsMissing/state/round').val() == 4 && root.child('somethingsMissing/state/stage').val() == 'question' && root.child('somethingsMissing/state/r4/phase').val() == 'armed' && root.child('somethingsMissing/state/r4/questionKey').val() == $questionKey && root.child('somethingsMissing/state/paused').val() != true && (newData.child('team').val() == 'A' || newData.child('team').val() == 'B') && root.child('somethingsMissing/state/playerSlots').child(newData.child('team').val()).child('uid').val() == auth.uid && root.child('somethingsMissing/state/playerSlots').child(newData.child('team').val()).child('tokenHash').val() == newData.child('tokenHash').val() && newData.child('uid').val() == auth.uid && newData.child('questionKey').val() == $questionKey && newData.child('buzzedAt').val() == now",
++          ".validate": "newData.hasChildren(['questionKey', 'uid', 'team', 'tokenHash', 'buzzedAt'])"
 +        }
 +      },
-+      "engineCandidate": {
-+        ".write": "auth != null && (!newData.exists() || newData.child('uid').val() == auth.uid)"
-+      },
-+      "engineClaimResult": {
-+        ".write": "auth != null"
-+      }
-     }
-   }
- }
+       "engineCandidate": {
+         ".write": "auth != null && (!newData.exists() || newData.child('uid').val() == auth.uid)"
+       },

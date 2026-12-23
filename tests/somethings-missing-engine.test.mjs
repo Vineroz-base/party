@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   ANSWER_GRACE_MS,
   advanceTime,
+  applyBuzz,
   applyCommand,
   applyPlayerCommand,
   canAcceptMasterCorrect,
@@ -12,6 +13,8 @@ import {
   displaySeconds,
   drainedJackpot,
   finalPayout,
+  finalDurationMs,
+  finalRemaining,
   transferR4LeaderAmount,
   wholeSeconds
 } from "../js/somethings-missing-engine.mjs";
@@ -379,4 +382,137 @@ test("Final pays full jackpot during preview, remaining jackpot during countdown
     finalPrize: 0,
     total: 2_000
   });
+});
+
+const m3Bank = {
+  ...questionBank,
+  "4": Array.from({ length: 6 }, (_, index) => ({
+    id: `r4-q${index + 1}`, image: "q.svg", answer: "a", choices: ["A", "B", "C"]
+  })),
+  final: { id: "final-01", image: "final.svg", items: ["1", "2", "3", "4", "5", "6"] }
+};
+
+test("Final content does not introduce undefined round counts into fresh Firebase state", () => {
+  const state = createInitialState(m3Bank, "engine");
+  assert.deepEqual(state.questionCountByRound, { "1": 1, "2": 1, "3": 1, "4": 6 });
+});
+
+function m3Command(state, type, now, details = {}, bank = m3Bank) {
+  const attempt = state.round === 4 ? { questionKey: state.r4?.questionKey, r4Phase: state.r4?.phase } : {};
+  return applyCommand(state, { type, pinHash, requestedAt: now, ...attempt, ...details }, now, bank);
+}
+
+function r4Ready() {
+  const state = setupGame(0, m3Bank);
+  state.round = 3;
+  state.stage = "roundComplete";
+  state.teams.A.money = 1_000;
+  state.teams.B.money = 600;
+  state.playerSlots = {
+    A: { uid: "a", tokenHash: "a".repeat(64) },
+    B: { uid: "b", tokenHash: "b".repeat(64) }
+  };
+  return m3Command(state, "nextRound", 0);
+}
+
+function startR4(state, now, key) {
+  return m3Command(state, "startQuestion", now, { questionKey: key });
+}
+
+function buzzR4(state, team, at, now = at, questionKey = state.r4.questionKey) {
+  return applyBuzz(state, {
+    questionKey, team, uid: team.toLowerCase(), tokenHash: team.toLowerCase().repeat(64), buzzedAt: at
+  }, now);
+}
+
+test("R4 buzz checks question identity, slot, and original buzz time; wrong answer starts immediate steal", () => {
+  let state = startR4(r4Ready(), 1_000, "key1");
+  assert.equal(buzzR4(state, "A", 2_000, 2_000, "old").r4.phase, "armed");
+  state = buzzR4(state, "A", 2_000);
+  assert.equal(state.questionDeadline, 7_000);
+  assert.equal(buzzR4(state, "B", 2_001).activeTeam, "A");
+  state = m3Command(state, "judgeWrong", 3_000);
+  assert.equal(state.activeTeam, "B");
+  assert.equal(state.r4.phase, "steal");
+  assert.equal(state.questionDeadline, 8_000);
+  state = m3Command(state, "judgeCorrect", 7_000);
+  assert.equal(state.teams.B.points, 1);
+  assert.equal(state.stage, "resolved");
+});
+
+test("R4 lifeline failure transfers to steal and long gaps expire both answer windows", () => {
+  let state = buzzR4(startR4(r4Ready(), 0, "q1"), "A", 1_000);
+  state = m3Command(state, "useLifeline", 2_000, { lifeline: "S" });
+  assert.equal(state.lifeline.deadline, null);
+  state = m3Command(state, "startLifelineClock", 10_000);
+  state = advanceTime(state, 40_500);
+  assert.equal(state.r4.phase, "steal");
+  assert.equal(state.questionDeadline, 45_000);
+  assert.equal(advanceTime(state, 45_500).stage, "resolved");
+
+  state = buzzR4(startR4(r4Ready(), 0, "q2"), "A", 1_000, 20_000);
+  assert.equal(state.stage, "resolved");
+  assert.equal(state.teams.A.points + state.teams.B.points, 0);
+});
+
+test("R4 rejects a late answer from the first team rather than awarding the steal", () => {
+  const answering = buzzR4(startR4(r4Ready(), 1_000, "q1"), "A", 1_100);
+  const state = m3Command(answering, "judgeCorrect", 6_600);
+  assert.equal(state.lastCommandAccepted, false);
+  assert.equal(state.r4.phase, "steal");
+  assert.equal(state.activeTeam, "B");
+  assert.equal(state.teams.B.points, 0);
+});
+
+test("R4 best of five transfers leader amount; tied fifth enters sudden death and bank exhaustion requires a pick", () => {
+  let state = r4Ready();
+  for (let i = 0; i < 5; i++) {
+    const time = i * 10_000;
+    state = buzzR4(startR4(state, time, `q${i}`), i % 2 ? "B" : "A", time + 1);
+    state = m3Command(state, i === 4 ? "judgeWrong" : "judgeCorrect", time + 2);
+    if (i === 4) state = m3Command(state, "judgeWrong", time + 3);
+    state = m3Command(state, "nextQuestion", time + 4);
+  }
+  assert.equal(state.teams.A.points, 2);
+  assert.equal(state.teams.B.points, 2);
+  state = buzzR4(startR4(state, 60_000, "sudden"), "B", 60_001);
+  state = m3Command(state, "judgeCorrect", 60_002);
+  assert.equal(state.r4.winner, "B");
+  assert.equal(state.teams.B.money, 1_600);
+  assert.equal(state.teams.A.money, 1_000);
+
+  state = r4Ready();
+  state.questionIndex = 5;
+  state.teams.A.points = state.teams.B.points = 2;
+  state = buzzR4(startR4(state, 0, "last"), "A", 1);
+  state = m3Command(state, "judgeWrong", 2);
+  state = m3Command(state, "judgeWrong", 3);
+  state = m3Command(state, "nextQuestion", 4);
+  assert.equal(state.stage, "r4PickWinner");
+  state = m3Command(state, "pickR4Winner", 5, { team: "A" });
+  assert.equal(state.r4.winner, "A");
+  assert.equal(state.teams.A.money, 2_000);
+});
+
+test("Final preview and countdown award correct payout, and expiry wins a tie", () => {
+  assert.deepEqual([30_000, 30_001, 40_001, 50_001].map(finalDurationMs), [60_000, 70_000, 80_000, 90_000]);
+  let state = r4Ready();
+  state.stage = "r4PickWinner";
+  state = m3Command(state, "pickR4Winner", 0, { team: "B" });
+  state = m3Command(state, "nextRound", 1);
+  state = m3Command(state, "startFinal", 2);
+  assert.equal(state.stage, "finalPreview");
+  const jackpot = state.final.jackpot;
+  let preview = state;
+  for (let index = 0; index < 6; index++) preview = m3Command(preview, "solveFinalItem", 5_000, { index });
+  assert.equal(preview.final.payout.total, jackpot + Math.round(jackpot * .1));
+  let countdown = advanceTime(state, 40_002);
+  assert.equal(countdown.stage, "finalCountdown");
+  assert.equal(finalRemaining(countdown.final, 40_002), Math.round(jackpot / 2));
+  for (let index = 0; index < 6; index++) countdown = m3Command(countdown, "solveFinalItem", 40_002, { index });
+  assert.equal(countdown.final.payout.finalPrize, Math.round(jackpot / 2));
+  const expired = m3Command(state, "solveFinalItem", state.final.deadline, { index: 0 });
+  assert.equal(expired.stage, "finalComplete");
+  assert.equal(expired.final.payout.finalPrize, 0);
+  assert.equal(expired.final.payout.guarantee, Math.round(jackpot * .1));
 });

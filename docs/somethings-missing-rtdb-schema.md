@@ -1,4 +1,4 @@
-# Something's Missing RTDB schema (M2)
+# Something's Missing RTDB schema (M3)
 
 Live data is isolated under `/somethingsMissing`; it does not share paths with Tap or other games.
 
@@ -7,8 +7,8 @@ Live data is isolated under `/somethingsMissing`; it does not share paths with T
   /state
     schemaVersion: 1
     engineUid: string
-    stage: "ready" | "question" | "resolved" | "roundComplete"
-    round: 1 | 2 | 3
+    stage: "ready" | "question" | "resolved" | "roundComplete" | "r4PickWinner" | "finalReady" | "finalPreview" | "finalCountdown" | "finalComplete"
+    round: 1 | 2 | 3 | 4 | 5
     questionIndex: integer
     startingTeam: "A" | "B"
     activeTeam: "A" | "B"
@@ -28,6 +28,8 @@ Live data is isolated under `/somethingsMissing`; it does not share paths with T
       slot: { uid: string, tokenHash: string, claimedAt: number }
     playerSlotEpoch: { A: integer, B: integer }
     lastPlayerCommand: { uid, commandId, type, lifeline, accepted, error } | null
+    r4: { questionKey, phase, answerStartedAt, leaderAmount, winner }
+    final: { team, jackpot, solved, previewDeadline, deadline, durationMs, payout }
     paused: boolean
     pauseRemaining: { mainMs, questionMs, lifelineMs } | null
     currentQuestion: { id, image, answer, choices } | null
@@ -57,6 +59,13 @@ Live data is isolated under `/somethingsMissing`; it does not share paths with T
           slotEpoch: integer from the scanned QR code
           requestedAt: Firebase server timestamp
           ...command-specific fields
+  /buzz
+    /{questionKey}
+      questionKey: string
+      team: "A" | "B"
+      uid: anonymous player UID
+      tokenHash: string
+      buzzedAt: Firebase server timestamp
   /engineCandidate
     uid: string
   /engineClaimResult
@@ -67,9 +76,11 @@ Live data is isolated under `/somethingsMissing`; it does not share paths with T
 
 The engine additionally stores question undo snapshots and question counts in `state`; they follow the same schema version. `mainDeadline`, `questionDeadline`, and non-null `lifeline.deadline` are absolute milliseconds on the Firebase server-time estimate. Pages display remaining time locally using `.info/serverTimeOffset`; they do not write countdown ticks.
 
-Master command types include `setup`, `startQuestion`, `judgeCorrect`, `judgeWrong`, `useLifeline`, `nextQuestion`, `endRound`, `nextRound`, `pause`, `resume`, `adjustMoney`, `undo`, `reveal`, `claimEngine`, and `releasePlayerSlot`. The game-page engine validates the current stage, PIN hash, deadlines, lifeline availability, and command-specific values before updating `/state`. The master phone writes only under `/commands/master`; it never writes `/state`.
+Master command types include `setup`, `startQuestion`, `judgeCorrect`, `judgeWrong`, `useLifeline`, `nextQuestion`, `endRound`, `nextRound`, `pause`, `resume`, `adjustMoney`, `undo`, `reveal`, `claimEngine`, `releasePlayerSlot`, `pickR4Winner`, `startFinal`, and `solveFinalItem`. The game-page engine validates the current stage, PIN hash, deadlines, lifeline availability, and command-specific values before updating `/state`. The master phone writes only under `/commands/master`; it never writes `/state`.
 
 Player pages write only under `/commands/players/{their anonymous UID}`. The engine validates the UID, team, device-token hash, QR epoch, current turn, and lifeline availability. A slot release clears its claim and increments that team's epoch, making old QR codes unusable; the player must scan the newly displayed QR code. The player token is random and stored locally; only its SHA-256 hash is in RTDB state.
+
+In R4 a player's transaction creates the unique question's buzz node only if it does not exist. Rules require an armed matching question and a matching player slot, and require `buzzedAt` to equal the Firebase server timestamp. The engine validates the committed record, starts the five-second answer period from that timestamp, and recovers pending buzzes after refresh or engine takeover. Old buzz records remain under their unique question keys and cannot activate a later question.
 
 When the laptop's anonymous UID changes, open the game page on that laptop, enter the existing PIN on the master phone, and tap **Claim new game screen**. The replacement game page checks the PIN and transactionally updates `engineUid`, then resumes queued commands and timers. As an emergency fallback, delete `/somethingsMissing/state` in the Firebase console; this erases the game state and starts a new game, not a recovery of scores.
 
