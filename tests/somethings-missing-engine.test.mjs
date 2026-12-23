@@ -150,14 +150,18 @@ test("clock expiry ends the round and awards the other team's floored time bonus
 
 test("lifeline use persists across questions until the next round", () => {
   const bank = { ...questionBank, "1": Array.from({ length: 3 }, (_, i) => ({ id: `q${i}`, answer: "a" })) };
-  let state = startQuestion(setupGame(), 0);
+  let state = startQuestion(setupGame(0, bank), 0, bank);
   state = applyCommand(state, { type: "useLifeline", pinHash, lifeline: "S", requestedAt: 1_000 }, 1_000, bank);
+  state = applyCommand(state, { type: "startLifelineClock", pinHash, requestedAt: 1_500 }, 1_500, bank);
   state = applyCommand(state, { type: "judgeWrong", pinHash, requestedAt: 2_000 }, 2_000, bank);
+  assert.equal(state.stage, "resolved");
   state = applyCommand(state, { type: "nextQuestion", pinHash, requestedAt: 3_000 }, 3_000, bank);
   state = applyCommand(state, { type: "startQuestion", pinHash, requestedAt: 4_000 }, 4_000, bank);
   state = applyCommand(state, { type: "judgeWrong", pinHash, requestedAt: 5_000 }, 5_000, bank);
   state = applyCommand(state, { type: "nextQuestion", pinHash, requestedAt: 6_000 }, 6_000, bank);
   state = applyCommand(state, { type: "startQuestion", pinHash, requestedAt: 7_000 }, 7_000, bank);
+  assert.equal(state.stage, "question");
+  assert.equal(state.activeTeam, "A");
   state = applyCommand(state, { type: "useLifeline", pinHash, lifeline: "I", requestedAt: 8_000 }, 8_000, bank);
   assert.equal(state.lastCommandAccepted, false);
   assert.equal(state.teams.A.lifelines.I, true);
@@ -237,6 +241,19 @@ test("player claim is token and epoch bound; lifeline commands require the owned
   }, 3, questionBank);
   assert.equal(wrongToken.lastPlayerCommand.accepted, false);
   assert.equal(wrongToken.lifeline, null);
+
+  const noChoices = applyPlayerCommand(state, {
+    type: "useLifeline",
+    team: "A",
+    uid: "player-a",
+    tokenHash,
+    slotEpoch: 0,
+    commandId: "no-choices",
+    lifeline: "M",
+    requestedAt: 3
+  }, 3, questionBank);
+  assert.equal(noChoices.lastPlayerCommand.accepted, false);
+  assert.equal(noChoices.teams.A.lifelines.M, true);
 
   const selected = applyPlayerCommand(state, {
     type: "useLifeline",

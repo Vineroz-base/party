@@ -104,11 +104,17 @@ function render() {
   )}s · ${teamB.name}: ${displaySeconds(
     now + clockB, now
   )}s`;
-  $("lifelineSummary").textContent = gameState.lifeline
-    ? `${gameState.paused ? "Paused " : ""}${gameState.lifeline.type} lifeline (${gameState.paused
-      ? displaySeconds(now + (gameState.pauseRemaining?.lifelineMs || 0), now)
-      : displaySeconds(gameState.lifeline.deadline, now)}s)`
-    : "No lifeline running";
+  if (!gameState.lifeline) {
+    $("lifelineSummary").textContent = "No lifeline running";
+  } else if (gameState.lifeline.type === "M") {
+    $("lifelineSummary").textContent = "M lifeline (no timer)";
+  } else if (gameState.paused && gameState.pauseRemaining?.lifelineMs != null) {
+    $("lifelineSummary").textContent = `Paused ${gameState.lifeline.type} lifeline (${displaySeconds(now + gameState.pauseRemaining.lifelineMs, now)}s)`;
+  } else if (gameState.lifeline.deadline == null) {
+    $("lifelineSummary").textContent = `${gameState.lifeline.type} lifeline awaiting start`;
+  } else {
+    $("lifelineSummary").textContent = `${gameState.lifeline.type} lifeline (${displaySeconds(gameState.lifeline.deadline, now)}s)`;
+  }
   if (gameState.masterPinHash && !authorized()) setStatus("PIN required to control the game.", true);
   else if (!gameState.masterPinHash) setStatus("Enter a PIN and save setup to initialize the game.");
   updateButtons();

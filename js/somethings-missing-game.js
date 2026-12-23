@@ -40,6 +40,7 @@ let currentState = null;
 let commandQueue = Promise.resolve();
 let tickQueued = false;
 let unsubscribeCommands = null;
+let unsubscribePlayerCommands = null;
 const qrCodes = { A: null, B: null };
 
 function showError(error) {
@@ -187,6 +188,7 @@ async function processCommand(snapshot) {
     currentState = result.snapshot.val();
     render();
     subscribeCommands();
+    subscribePlayerCommands();
     return;
   }
   if (state.engineUid !== currentAuthUid()) return;
@@ -233,6 +235,13 @@ function subscribeCommands() {
   }, showError);
 }
 
+function subscribePlayerCommands() {
+  if (unsubscribePlayerCommands) unsubscribePlayerCommands();
+  unsubscribePlayerCommands = subscribeToPlayerCommands((uid, snapshot) => {
+    enqueue(() => processPlayerCommand(uid, snapshot));
+  }, showError);
+}
+
 async function start() {
   try {
     await authReady;
@@ -249,9 +258,7 @@ async function start() {
       render();
     }, showError);
     subscribeCommands();
-    subscribeToPlayerCommands((uid, snapshot) => {
-      enqueue(() => processPlayerCommand(uid, snapshot));
-    }, showError);
+    subscribePlayerCommands();
     window.setInterval(() => {
       render();
       if (!currentState || currentState.engineUid !== currentAuthUid() || currentState.stage !== "question" || currentState.paused || tickQueued) return;

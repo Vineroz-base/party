@@ -56,7 +56,9 @@ async function claimSlot(state) {
     });
   } catch (error) {
     console.error("Player slot claim failed:", error);
-    setStatus(`Slot claim failed: ${error.message || error}`, true);
+    pendingCommandKey = null;
+    completedMessage = `Slot claim failed: ${error.message || error}. Reload or rescan the QR code.`;
+    render();
   }
 }
 
@@ -101,11 +103,11 @@ function render() {
   } else if (result && !result.accepted) {
     setStatus(completedMessage || "The game rejected this request.", true);
   } else {
-    setStatus(completedMessage || (claimSubmitted ? "Waiting for the game screen to confirm the claim." : "Claiming this team slot…"));
+    setStatus(completedMessage || (claimSubmitted ? "Waiting for the game screen to confirm the claim." : "Claiming this team slot…"), !!completedMessage);
   }
 
   const teamState = gameState?.teams?.[team];
-  const canChoose = ownsSlot && !busy && gameState?.stage === "question" && !gameState.paused
+  const canChoose = ownsSlot && !busy && !pendingCommandKey && gameState?.stage === "question" && !gameState.paused
     && gameState.activeTeam === team && !gameState.lifeline;
   document.querySelectorAll("[data-lifeline]").forEach(button => {
     const key = button.dataset.lifeline;
@@ -113,7 +115,7 @@ function render() {
       || (key === "M" && !hasChoices(gameState?.currentQuestion));
   });
   $("playerPrompt").textContent = gameState?.activeTeam === team && gameState?.stage === "question"
-    ? "Your team is playing. Select an available lifeline if needed."
+    ? gameState.lifeline ? "Your team's lifeline is active." : "Your team is playing. Select an available lifeline if needed."
     : "Wait for your team's turn to use a lifeline.";
 }
 
@@ -135,7 +137,8 @@ async function sendLifeline(lifeline) {
     });
   } catch (error) {
     console.error("Player lifeline request failed:", error);
-    setStatus(`Lifeline request failed: ${error.message || error}`, true);
+    pendingCommandKey = null;
+    completedMessage = `Lifeline request failed: ${error.message || error}`;
   } finally {
     busy = false;
     render();
