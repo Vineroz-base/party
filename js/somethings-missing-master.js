@@ -53,6 +53,9 @@ function updateButtons() {
   controls.endRound.disabled = !unlocked || !["ready", "question", "resolved"].includes(gameState?.stage);
   controls.nextRound.disabled = !unlocked || gameState?.stage !== "roundComplete" || gameState?.round >= 3;
   $("claimEngine").disabled = !unlocked || !gameState?.masterPinHash || !candidateUid || candidateUid === gameState?.engineUid;
+  for (const team of ["A", "B"]) {
+    $(`releaseSlot${team}`).disabled = !unlocked || gameState?.stage === "question" || !gameState?.playerSlots?.[team];
+  }
   $("addMoney").disabled = !unlocked || gameState?.stage === "question" || !Number($("adjustAmount").value);
   $("subtractMoney").disabled = !unlocked || gameState?.stage === "question" || !Number($("adjustAmount").value);
   document.querySelectorAll("[data-lifeline]").forEach(button => {
@@ -83,7 +86,10 @@ function render() {
   $("questionSummary").textContent = gameState.currentQuestion
     ? `${gameState.currentQuestion.id}: ${gameState.currentQuestion.answer}${gameState.paused ? " · CLOCKS PAUSED" : ""}`
     : gameState.stage === "roundComplete" ? `Round ended (${gameState.roundEndReason}).` : "No question running";
-  $("teamSummary").textContent = `${teamA.name}: $${teamA.money.toLocaleString("en-US")} · ${teamB.name}: $${teamB.money.toLocaleString("en-US")}`;
+  const slots = gameState.playerSlots || {};
+  const slotA = slots.A ? "claimed" : "empty";
+  const slotB = slots.B ? "claimed" : "empty";
+  $("teamSummary").textContent = `${teamA.name}: $${teamA.money.toLocaleString("en-US")} · ${teamB.name}: $${teamB.money.toLocaleString("en-US")} · Player slots: A ${slotA}, B ${slotB}`;
   const now = serverNow();
   const activeClock = gameState.paused
     ? gameState.pauseRemaining?.mainMs ?? gameState.mainRemainingMs[gameState.activeTeam]
@@ -177,6 +183,8 @@ $("subtractMoney").addEventListener("click", () => send("adjustMoney", {
   amount: -Math.abs(Number($("adjustAmount").value))
 }));
 $("claimEngine").addEventListener("click", () => send("claimEngine", { engineUid: candidateUid }));
+$("releaseSlotA").addEventListener("click", () => send("releasePlayerSlot", { team: "A" }));
+$("releaseSlotB").addEventListener("click", () => send("releasePlayerSlot", { team: "B" }));
 
 document.querySelectorAll("[data-lifeline]").forEach(button => {
   button.addEventListener("click", () => send("useLifeline", { lifeline: button.dataset.lifeline }));

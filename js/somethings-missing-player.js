@@ -1,0 +1,176 @@
+import { authReady, currentAuthUid, submitPlayerCommand, subscribeToState } from "./somethings-missing-firebase.mjs";
+import { hasChoices } from "./somethings-missing-engine.mjs";
+
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(window.location.search);
+const team = params.get("team")?.toUpperCase();
+const qrEpoch = Number(params.get("epoch"));
+const validTeam = ["A", "B"].includes(team) && Number.isSafeInteger(qrEpoch) && qrEpoch >= 0;
+const heading = $("playerTeamHeading");
+const status = $("playerStatus");
+const controls = $("playerControls");
+const connection = $("connectionStatus");
+let uid = null;
+let tokenHash = null;
+let gameState = null;
+let claimSubmitted = false;
+let pendingCommandKey = null;
+let completedMessage = null;
+let busy = false;
+
+function setStatus(message, isError = false) {
+  status.textContent = message;
+  status.classList.toggle("error", isError);
+}
+
+function createDeviceToken() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function hashToken(token) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function claimSlot(state) {
+  if (claimSubmitted || !validTeam || !uid || !state) return;
+  claimSubmitted = true;
+  const currentEpoch = state.playerSlotEpoch?.[team] || 0;
+  if (currentEpoch !== qrEpoch) return;
+  try {
+    const storageKey = `somethingsMissing.playerToken.${team}.${qrEpoch}`;
+    let token = localStorage.getItem(storageKey);
+    if (!token) {
+      token = createDeviceToken();
+      localStorage.setItem(storageKey, token);
+    }
+    tokenHash = await hashToken(token);
+    await submitPlayerCommand({
+      type: "claimSlot",
+      team,
+      tokenHash,
+      slotEpoch: qrEpoch
+    }, key => {
+      pendingCommandKey = key;
+      setStatus("Claim request sent to the game screen.");
+    });
+  } catch (error) {
+    console.error("Player slot claim failed:", error);
+    setStatus(`Slot claim failed: ${error.message || error}`, true);
+  }
+}
+
+function commandResult() {
+  const result = gameState?.lastPlayerCommand;
+  if (!result || result.uid !== uid || result.commandId !== pendingCommandKey) return null;
+  pendingCommandKey = null;
+  if (!result.accepted) {
+    completedMessage = result.error || "The game rejected that request.";
+  } else if (result.type === "claimSlot") {
+    completedMessage = `Team ${team} slot claimed on this phone.`;
+  } else if (result.type === "useLifeline" && result.lifeline === "M") {
+    completedMessage = "Multiple Choice selected. Give one answer for the master to judge.";
+  } else if (result.type === "useLifeline") {
+    completedMessage = `${result.lifeline} selected. The master starts its 30-second clock.`;
+  }
+  return result;
+}
+
+function render() {
+  if (!validTeam) {
+    heading.textContent = "Scan a team QR code";
+    controls.classList.add("hidden");
+    setStatus("Open this page by scanning the Team A or Team B QR code on the game screen.");
+    return;
+  }
+  heading.textContent = `Team ${team} player`;
+  const epochMatches = (gameState?.playerSlotEpoch?.[team] || 0) === qrEpoch;
+  const slot = gameState?.playerSlots?.[team] || null;
+  const ownsSlot = !!slot && slot.uid === uid && slot.tokenHash === tokenHash && epochMatches;
+  const result = commandResult();
+  controls.classList.toggle("hidden", !ownsSlot);
+
+  if (!gameState) {
+    setStatus("Connecting to the game.");
+  } else if (!epochMatches) {
+    setStatus("This QR code is out of date. Scan the current code on the game screen.");
+  } else if (ownsSlot) {
+    setStatus(completedMessage || "Slot connected. Lifelines are available during your team's turn.");
+  } else if (slot) {
+    setStatus("This team's slot is already claimed. Ask the master to release it, then scan the new QR code.");
+  } else if (result && !result.accepted) {
+    setStatus(completedMessage || "The game rejected this request.", true);
+  } else {
+    setStatus(completedMessage || (claimSubmitted ? "Waiting for the game screen to confirm the claim." : "Claiming this team slot…"));
+  }
+
+  const teamState = gameState?.teams?.[team];
+  const canChoose = ownsSlot && !busy && gameState?.stage === "question" && !gameState.paused
+    && gameState.activeTeam === team && !gameState.lifeline;
+  document.querySelectorAll("[data-lifeline]").forEach(button => {
+    const key = button.dataset.lifeline;
+    button.disabled = !canChoose || !teamState?.lifelines?.[key] || !!teamState?.lifelinesUsedThisRound
+      || (key === "M" && !hasChoices(gameState?.currentQuestion));
+  });
+  $("playerPrompt").textContent = gameState?.activeTeam === team && gameState?.stage === "question"
+    ? "Your team is playing. Select an available lifeline if needed."
+    : "Wait for your team's turn to use a lifeline.";
+}
+
+async function sendLifeline(lifeline) {
+  if (busy || !validTeam || !gameState || !gameState.playerSlots?.[team]
+    || gameState.playerSlots[team].uid !== uid || gameState.playerSlots[team].tokenHash !== tokenHash) return;
+  busy = true;
+  render();
+  try {
+    await submitPlayerCommand({
+      type: "useLifeline",
+      team,
+      tokenHash,
+      slotEpoch: qrEpoch,
+      lifeline
+    }, key => {
+      pendingCommandKey = key;
+      setStatus("Lifeline request sent to the game screen.");
+    });
+  } catch (error) {
+    console.error("Player lifeline request failed:", error);
+    setStatus(`Lifeline request failed: ${error.message || error}`, true);
+  } finally {
+    busy = false;
+    render();
+  }
+}
+
+document.querySelectorAll("[data-lifeline]").forEach(button => {
+  button.addEventListener("click", () => sendLifeline(button.dataset.lifeline));
+});
+
+async function start() {
+  if (!validTeam) {
+    render();
+    return;
+  }
+  try {
+    await authReady;
+    uid = currentAuthUid();
+    connection.textContent = "Connected";
+    subscribeToState(snapshot => {
+      gameState = snapshot.val();
+      render();
+      void claimSlot(gameState);
+      render();
+    }, error => {
+      console.error("Player state subscription failed:", error);
+      connection.textContent = `Connection error: ${error.message || error}`;
+      setStatus("Could not connect to the game.", true);
+    });
+    window.setInterval(render, 250);
+  } catch (error) {
+    console.error("Player sign-in failed:", error);
+    connection.textContent = `Sign-in failed: ${error.message || error}`;
+    setStatus("Anonymous sign-in failed. Check the connection and rescan the QR code.", true);
+  }
+}
+
+start();

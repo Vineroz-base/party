@@ -34,6 +34,9 @@ export function createInitialState(questions = [], engineUid = null) {
     mainDeadline: null,
     questionDeadline: null,
     lifeline: null,
+    playerSlots: { A: null, B: null },
+    playerSlotEpoch: { A: 0, B: 0 },
+    lastPlayerCommand: null,
     paused: false,
     pauseRemaining: null,
     currentQuestion: null,
@@ -313,6 +316,15 @@ function applyAt(state, command, now, questions) {
       if (typeof command.engineUid !== "string" || !command.engineUid) return state;
       state.engineUid = command.engineUid;
       return state;
+    case "releasePlayerSlot": {
+      if (state.stage === "question" || !["A", "B"].includes(command.team)) return state;
+      state.playerSlots ||= { A: null, B: null };
+      state.playerSlotEpoch ||= { A: 0, B: 0 };
+      if (!state.playerSlots[command.team]) return state;
+      state.playerSlots[command.team] = null;
+      state.playerSlotEpoch[command.team] = (state.playerSlotEpoch[command.team] || 0) + 1;
+      return state;
+    }
     default:
       return state;
   }
@@ -360,6 +372,76 @@ export function applyCommand(input, command, now, questions = {}) {
     || JSON.stringify(updated) !== before;
   updated.lastCommandAccepted = applied;
   updated.lastCommandError = applied ? null : `Command "${command.type}" is not valid in the current game state.`;
+  updated.updatedAt = now;
+  return advanceTime(updated, now);
+}
+
+export function applyPlayerCommand(input, command, now, questions = {}) {
+  const requestedAt = command.requestedAt ?? now;
+  const state = advanceTime(input, requestedAt);
+  state.playerSlots ||= { A: null, B: null };
+  state.playerSlotEpoch ||= { A: 0, B: 0 };
+  const team = command.team;
+  if (["A", "B"].includes(team)) state.playerSlotEpoch[team] ??= 0;
+  const reject = error => {
+    state.lastPlayerCommand = {
+      uid: command.uid || null,
+      commandId: command.commandId || null,
+      type: command.type || null,
+      lifeline: command.lifeline || null,
+      accepted: false,
+      error
+    };
+    state.updatedAt = now;
+    return advanceTime(state, now);
+  };
+
+  if (!["A", "B"].includes(team) || typeof command.uid !== "string"
+    || !/^[a-f0-9]{64}$/.test(command.tokenHash || "")
+    || command.slotEpoch !== state.playerSlotEpoch[team]) {
+    return reject("Invalid team slot claim.");
+  }
+
+  const slot = state.playerSlots[team];
+  if (command.type === "claimSlot") {
+    if (slot && (slot.uid !== command.uid || slot.tokenHash !== command.tokenHash)) {
+      return reject("This team slot is already claimed. Ask the master to release it.");
+    }
+    state.playerSlots[team] = slot || {
+      uid: command.uid,
+      tokenHash: command.tokenHash,
+      claimedAt: requestedAt
+    };
+    state.lastPlayerCommand = {
+      uid: command.uid,
+      commandId: command.commandId || null,
+      type: command.type,
+      lifeline: command.lifeline || null,
+      accepted: true,
+      error: null
+    };
+    state.updatedAt = now;
+    return advanceTime(state, now);
+  }
+
+  if (!slot || slot.uid !== command.uid || slot.tokenHash !== command.tokenHash) {
+    return reject("This phone no longer owns the team slot. Scan the current QR code.");
+  }
+  if (command.type !== "useLifeline" || state.activeTeam !== team) {
+    return reject("It is not this team's turn.");
+  }
+
+  const before = JSON.stringify(state);
+  const updated = applyAt(state, { ...command, type: "useLifeline" }, requestedAt, questions);
+  const accepted = JSON.stringify(updated) !== before;
+  updated.lastPlayerCommand = {
+    uid: command.uid,
+    commandId: command.commandId || null,
+    type: command.type,
+    lifeline: command.lifeline || null,
+    accepted,
+    error: accepted ? null : "That lifeline is unavailable right now."
+  };
   updated.updatedAt = now;
   return advanceTime(updated, now);
 }

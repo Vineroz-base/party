@@ -4,6 +4,7 @@ import {
   ANSWER_GRACE_MS,
   advanceTime,
   applyCommand,
+  applyPlayerCommand,
   canAcceptMasterCorrect,
   consumeLifeline,
   correctAnswerPrize,
@@ -206,6 +207,85 @@ test("claimEngine accepts the PIN and new UID and rejects the wrong PIN", () => 
   const claimed = applyCommand(state, { type: "claimEngine", pinHash, engineUid: "new-uid", requestedAt: 1 }, 1, questionBank);
   assert.equal(claimed.engineUid, "new-uid");
   assert.equal(claimed.lastCommandAccepted, true);
+});
+
+test("player claim is token and epoch bound; lifeline commands require the owned active slot", () => {
+  const tokenHash = "a".repeat(64);
+  let state = setupGame();
+  state = applyPlayerCommand(state, {
+    type: "claimSlot",
+    team: "A",
+    uid: "player-a",
+    tokenHash,
+    slotEpoch: 0,
+    commandId: "claim-a",
+    requestedAt: 1
+  }, 1, questionBank);
+  assert.equal(state.lastPlayerCommand.accepted, true);
+  assert.equal(state.playerSlots.A.uid, "player-a");
+
+  state = startQuestion(state, 2);
+  const wrongToken = applyPlayerCommand(state, {
+    type: "useLifeline",
+    team: "A",
+    uid: "player-a",
+    tokenHash: "b".repeat(64),
+    slotEpoch: 0,
+    commandId: "wrong-token",
+    lifeline: "S",
+    requestedAt: 3
+  }, 3, questionBank);
+  assert.equal(wrongToken.lastPlayerCommand.accepted, false);
+  assert.equal(wrongToken.lifeline, null);
+
+  const selected = applyPlayerCommand(state, {
+    type: "useLifeline",
+    team: "A",
+    uid: "player-a",
+    tokenHash,
+    slotEpoch: 0,
+    commandId: "use-s",
+    lifeline: "S",
+    requestedAt: 3
+  }, 3, questionBank);
+  assert.equal(selected.lastPlayerCommand.accepted, true);
+  assert.equal(selected.lifeline.type, "S");
+  assert.equal(selected.lifeline.deadline, null);
+});
+
+test("player slot release is blocked during a question and invalidates the old QR epoch", () => {
+  const tokenHash = "c".repeat(64);
+  let state = applyPlayerCommand(setupGame(), {
+    type: "claimSlot",
+    team: "B",
+    uid: "player-b",
+    tokenHash,
+    slotEpoch: 0,
+    requestedAt: 1
+  }, 1, questionBank);
+  state = startQuestion(state, 2);
+  const running = applyCommand(state, {
+    type: "releasePlayerSlot",
+    team: "B",
+    pinHash,
+    requestedAt: 3
+  }, 3, questionBank);
+  assert.equal(running.playerSlots.B.uid, "player-b");
+  assert.equal(running.lastCommandAccepted, false);
+
+  state = applyCommand(state, { type: "judgeWrong", pinHash, requestedAt: 4 }, 4, questionBank);
+  state = applyCommand(state, { type: "releasePlayerSlot", team: "B", pinHash, requestedAt: 5 }, 5, questionBank);
+  assert.equal(state.playerSlots.B, null);
+  assert.equal(state.playerSlotEpoch.B, 1);
+  const staleClaim = applyPlayerCommand(state, {
+    type: "claimSlot",
+    team: "B",
+    uid: "player-b",
+    tokenHash,
+    slotEpoch: 0,
+    requestedAt: 6
+  }, 6, questionBank);
+  assert.equal(staleClaim.lastPlayerCommand.accepted, false);
 });
 
 test("pause and resume preserve each running deadline without consuming time", () => {

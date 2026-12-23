@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Something's Missing — Player</title>
+  <link rel="stylesheet" href="css/somethings-missing.css">
+</head>
+<body class="master-screen player-screen">
+  <header class="master-header">
+    <div>
+      <p class="eyebrow">PLAYER CONTROLS</p>
+      <h1>Something’s Missing</h1>
+    </div>
+    <p id="connectionStatus" class="connection">Connecting…</p>
+  </header>
+  <main>
+    <section class="control-card">
+      <h2 id="playerTeamHeading">Scan a team QR code</h2>
+      <p id="playerStatus" class="muted" aria-live="polite">Waiting for the game.</p>
+      <div id="playerControls" class="player-controls hidden">
+        <p id="playerPrompt" class="muted">Choose a lifeline when your team is playing.</p>
+        <div class="button-grid three">
+          <button data-lifeline="S" class="button secondary" disabled>S · SOS</button>
+          <button data-lifeline="I" class="button secondary" disabled>I · Ice</button>
+          <button data-lifeline="M" class="button secondary" disabled>M · Multiple Choice</button>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="js/somethings-missing-player.js"></script>
+</body>
+</html>

@@ -30,6 +30,7 @@ const auth = getAuth(app);
 export const authReady = signInAnonymously(auth);
 export const stateRef = ref(database, "somethingsMissing/state");
 export const masterCommandRef = ref(database, "somethingsMissing/commands/master");
+const playerCommandsRef = ref(database, "somethingsMissing/commands/players");
 const engineCandidateRef = ref(database, "somethingsMissing/engineCandidate");
 const engineClaimResultRef = ref(database, "somethingsMissing/engineClaimResult");
 let serverTimeOffset = 0;
@@ -92,6 +93,37 @@ export async function submitMasterCommand(command, pinHash, onQueued) {
 
 export function subscribeToCommands(callback, onError) {
   return onChildAdded(masterCommandRef, callback, onError);
+}
+
+export function subscribeToPlayerCommands(callback, onError) {
+  const seen = new Set();
+  return onValue(playerCommandsRef, snapshot => {
+    snapshot.forEach(playerSnapshot => {
+      playerSnapshot.forEach(commandSnapshot => {
+        const key = `${playerSnapshot.key}/${commandSnapshot.key}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        callback(playerSnapshot.key, commandSnapshot);
+      });
+    });
+  }, onError);
+}
+
+export async function submitPlayerCommand(command, onQueued) {
+  const uid = currentAuthUid();
+  if (!uid) throw new Error("Player authentication is not ready.");
+  const playerCommandRef = push(ref(database, `somethingsMissing/commands/players/${uid}`));
+  onQueued?.(playerCommandRef.key);
+  await set(playerCommandRef, {
+    ...command,
+    uid,
+    requestedAt: serverTimestamp()
+  });
+  return playerCommandRef.key;
+}
+
+export async function removePlayerCommand(uid, key) {
+  await remove(ref(database, `somethingsMissing/commands/players/${uid}/${key}`));
 }
 
 export async function removeCommand(key) {

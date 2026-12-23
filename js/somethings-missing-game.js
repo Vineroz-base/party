@@ -1,4 +1,4 @@
-import { advanceTime, createInitialState, displaySeconds, applyCommand, hasChoices } from "./somethings-missing-engine.mjs";
+import { advanceTime, createInitialState, displaySeconds, applyCommand, applyPlayerCommand, hasChoices } from "./somethings-missing-engine.mjs";
 import {
   authReady,
   announceEngineCandidate,
@@ -6,8 +6,10 @@ import {
   currentAuthUid,
   readState,
   removeCommand,
+  removePlayerCommand,
   serverNow,
   subscribeToCommands,
+  subscribeToPlayerCommands,
   subscribeToState,
   writeState,
   writeEngineClaimResult
@@ -28,8 +30,8 @@ const elements = {
   questionStatus: $("questionStatus"),
   lifelineClock: $("lifelineClock"),
   teams: {
-    A: { card: $("teamA"), name: $("teamAName"), money: $("teamAMoney"), clock: $("teamAClock"), lifelines: $("teamALifelines") },
-    B: { card: $("teamB"), name: $("teamBName"), money: $("teamBMoney"), clock: $("teamBClock"), lifelines: $("teamBLifelines") }
+    A: { card: $("teamA"), name: $("teamAName"), money: $("teamAMoney"), clock: $("teamAClock"), lifelines: $("teamALifelines"), join: $("teamAJoin"), qr: $("teamAQr") },
+    B: { card: $("teamB"), name: $("teamBName"), money: $("teamBMoney"), clock: $("teamBClock"), lifelines: $("teamBLifelines"), join: $("teamBJoin"), qr: $("teamBQr") }
   }
 };
 
@@ -38,6 +40,7 @@ let currentState = null;
 let commandQueue = Promise.resolve();
 let tickQueued = false;
 let unsubscribeCommands = null;
+const qrCodes = { A: null, B: null };
 
 function showError(error) {
   console.error("Something's Missing engine error:", error);
@@ -86,6 +89,18 @@ function render() {
         : state.mainRemainingMs[teamId];
     view.clock.textContent = displaySeconds(now + remaining, now);
     view.lifelines.textContent = ["S", "I", "M"].filter(key => team.lifelines[key]).join(" · ") || "None";
+    const slot = state.playerSlots?.[teamId] || null;
+    view.join.classList.toggle("hidden", !!slot);
+    if (!slot) {
+      const epoch = state.playerSlotEpoch?.[teamId] || 0;
+      const joinUrl = new URL("player-somethings-missing.html", window.location.href);
+      joinUrl.searchParams.set("team", teamId);
+      joinUrl.searchParams.set("epoch", String(epoch));
+      if (!qrCodes[teamId]) {
+        qrCodes[teamId] = new window.QRious({ element: view.qr, size: 180, level: "M" });
+      }
+      qrCodes[teamId].value = joinUrl.toString();
+    }
   }
 
   if (state.currentQuestion) {
@@ -188,6 +203,29 @@ async function processCommand(snapshot) {
   await removeCommand(key);
 }
 
+async function processPlayerCommand(uid, snapshot) {
+  const key = snapshot.key;
+  const command = snapshot.val();
+  const state = await readState();
+  if (!state) throw new Error("Game state is missing");
+  if (state.engineUid !== currentAuthUid()) return;
+  if (state.lastPlayerCommand?.uid === uid && state.lastPlayerCommand?.commandId === key) {
+    await removePlayerCommand(uid, key);
+    return;
+  }
+  const validOwner = command?.uid === uid;
+  const next = applyPlayerCommand(state, {
+    ...(command || {}),
+    uid: validOwner ? command.uid : uid,
+    tokenHash: validOwner ? command.tokenHash : "",
+    commandId: key
+  }, serverNow(), questions);
+  await writeState(next);
+  currentState = next;
+  render();
+  await removePlayerCommand(uid, key);
+}
+
 function subscribeCommands() {
   if (unsubscribeCommands) unsubscribeCommands();
   unsubscribeCommands = subscribeToCommands(snapshot => {
@@ -211,6 +249,9 @@ async function start() {
       render();
     }, showError);
     subscribeCommands();
+    subscribeToPlayerCommands((uid, snapshot) => {
+      enqueue(() => processPlayerCommand(uid, snapshot));
+    }, showError);
     window.setInterval(() => {
       render();
       if (!currentState || currentState.engineUid !== currentAuthUid() || currentState.stage !== "question" || currentState.paused || tickQueued) return;

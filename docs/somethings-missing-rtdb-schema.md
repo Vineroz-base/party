@@ -1,4 +1,4 @@
-# Something's Missing RTDB schema (M1.5)
+# Something's Missing RTDB schema (M2)
 
 Live data is isolated under `/somethingsMissing`; it does not share paths with Tap or other games.
 
@@ -23,7 +23,11 @@ Live data is isolated under `/somethingsMissing`; it does not share paths with T
     mainRemainingMs: { A: number, B: number }
     mainDeadline: number | null
     questionDeadline: number | null
-    lifeline: { type: "S" | "I" | "M", deadline: number } | null
+    lifeline: { type: "S" | "I" | "M", deadline: number | null } | null
+    playerSlots: { A: slot | null, B: slot | null }
+      slot: { uid: string, tokenHash: string, claimedAt: number }
+    playerSlotEpoch: { A: integer, B: integer }
+    lastPlayerCommand: { uid, commandId, type, lifeline, accepted, error } | null
     paused: boolean
     pauseRemaining: { mainMs, questionMs, lifelineMs } | null
     currentQuestion: { id, image, answer, choices } | null
@@ -43,6 +47,16 @@ Live data is isolated under `/somethingsMissing`; it does not share paths with T
         pinHash: string
         requestedAt: Firebase server timestamp
         ...command-specific fields
+    /players
+      /{anonymousUid}
+        /{pushId}
+          type: "claimSlot" | "useLifeline"
+          uid: same as anonymousUid
+          team: "A" | "B"
+          tokenHash: SHA-256 device token
+          slotEpoch: integer from the scanned QR code
+          requestedAt: Firebase server timestamp
+          ...command-specific fields
   /engineCandidate
     uid: string
   /engineClaimResult
@@ -51,12 +65,14 @@ Live data is isolated under `/somethingsMissing`; it does not share paths with T
     error: string (only on rejection)
 ```
 
-The engine additionally stores question undo snapshots and question counts in `state`; they follow the same M1-only schema version. `mainDeadline`, `questionDeadline`, and `lifeline.deadline` are absolute milliseconds on the Firebase server-time estimate. Pages display remaining time locally using `.info/serverTimeOffset`; they do not write countdown ticks.
+The engine additionally stores question undo snapshots and question counts in `state`; they follow the same schema version. `mainDeadline`, `questionDeadline`, and non-null `lifeline.deadline` are absolute milliseconds on the Firebase server-time estimate. Pages display remaining time locally using `.info/serverTimeOffset`; they do not write countdown ticks.
 
-M1.5 master command types are `setup`, `startQuestion`, `judgeCorrect`, `judgeWrong`, `useLifeline`, `nextQuestion`, `endRound`, `nextRound`, `pause`, `resume`, `adjustMoney`, `undo`, `reveal`, and `claimEngine`. The game-page engine validates the current stage, PIN hash, deadlines, lifeline availability, and command-specific values before updating `/state`. The master phone writes only under `/commands/master`; it never writes `/state`.
+Master command types include `setup`, `startQuestion`, `judgeCorrect`, `judgeWrong`, `useLifeline`, `nextQuestion`, `endRound`, `nextRound`, `pause`, `resume`, `adjustMoney`, `undo`, `reveal`, `claimEngine`, and `releasePlayerSlot`. The game-page engine validates the current stage, PIN hash, deadlines, lifeline availability, and command-specific values before updating `/state`. The master phone writes only under `/commands/master`; it never writes `/state`.
+
+Player pages write only under `/commands/players/{their anonymous UID}`. The engine validates the UID, team, device-token hash, QR epoch, current turn, and lifeline availability. A slot release clears its claim and increments that team's epoch, making old QR codes unusable; the player must scan the newly displayed QR code. The player token is random and stored locally; only its SHA-256 hash is in RTDB state.
 
 When the laptop's anonymous UID changes, open the game page on that laptop, enter the existing PIN on the master phone, and tap **Claim new game screen**. The replacement game page checks the PIN and transactionally updates `engineUid`, then resumes queued commands and timers. As an emergency fallback, delete `/somethingsMissing/state` in the Firebase console; this erases the game state and starts a new game, not a recovery of scores.
 
-The complete merged rules are `firebase/somethings-missing.rules.jsonc`; the diff against the supplied live rules is `firebase/somethings-missing-rules.diff`. The Firebase console rules editor accepts the included comment. Before pasting, compare the live rules to the supplied baseline: a replacement would overwrite subsequent changes. No rules are deployed automatically.
+The complete merged RTDB rules are `firebase/somethings-missing.rules.jsonc` (valid JSON and ready to paste); `firebase/somethings-missing-rules.diff` shows the changes against the supplied live rules. The existing Tap rules are unchanged. Before pasting, compare the live rules to the supplied baseline: a replacement would overwrite subsequent changes. No rules are deployed automatically.
 
-The state rule permits the current engine UID to write state. A new UID can take over when it matches the announced candidate and the pending claim command referenced by the state. The browser PIN check is not server-enforced and can be bypassed by a modified client. Commands and claim results are also writable by signed-in clients; these rules are for a trusted party, not protection against hostile clients.
+The state rule permits the current engine UID to write state. A new UID can take over when it matches the announced candidate and the pending claim command referenced by the state. The browser PIN check is not server-enforced and can be bypassed by a modified client. Master commands and claim results remain writable by signed-in clients; player command paths are limited to the submitting UID plus the current engine for cleanup. These rules are for a trusted party, not protection against hostile clients.
