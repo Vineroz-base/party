@@ -1,14 +1,5 @@
 --- supplied-live-rules
 +++ merged-rules
-@@ -3,7 +3,7 @@
-     "tapRace": {
-       "currentRace": {
-         ".read": true,
--        ".write": "auth != null"   // allow any signed-in user (anonymous included)
-+        ".write": "auth != null"
-       },
-       "players": {
-         ".read": true,
 @@ -13,6 +13,35 @@
          ".read": true,
          ".write": "auth != null"

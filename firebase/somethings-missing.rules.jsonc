@@ -3,7 +3,7 @@
     "tapRace": {
       "currentRace": {
         ".read": true,
-        ".write": "auth != null"
+        ".write": "auth != null"   // allow any signed-in user (anonymous included)
       },
       "players": {
         ".read": true,
