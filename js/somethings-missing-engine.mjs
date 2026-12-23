@@ -15,6 +15,10 @@ export const ANSWER_GRACE_MS = 500;
 const otherTeam = team => team === "A" ? "B" : "A";
 const clone = value => JSON.parse(JSON.stringify(value));
 
+export function commandMatchesGame(state, command) {
+  return (state.gameId || "legacy") === (command.gameId || "legacy");
+}
+
 export function createInitialState(questions = [], engineUid = null) {
   return {
     schemaVersion: 1,
@@ -322,6 +326,16 @@ function finishRound(state, reason) {
 }
 
 function applyAt(state, command, now, questions) {
+  if (command.type === "restartGame") {
+    if (!state.masterPinHash || typeof command.commandId !== "string" || !command.commandId) return state;
+    const reset = createInitialState(questions, state.engineUid);
+    reset.gameId = command.commandId;
+    reset.playerSlotEpoch = {
+      A: (state.playerSlotEpoch?.A || 0) + 1,
+      B: (state.playerSlotEpoch?.B || 0) + 1
+    };
+    return reset;
+  }
   if (state.round === 4 && applyR4At(state, command, now, questions)) return state;
   if (state.round === 5 && applyFinalAt(state, command, now)) return state;
   switch (command.type) {
@@ -541,6 +555,9 @@ export function hasChoices(question) {
 }
 
 export function applyCommand(input, command, now, questions = {}) {
+  if (!commandMatchesGame(input, command)) {
+    return { ...clone(input), lastCommandAccepted: false, lastCommandError: "Command belongs to a previous game.", updatedAt: now };
+  }
   const state = advanceTime(input, command.requestedAt ?? now);
   let pinWasSet = false;
   if (!state.masterPinHash) {
@@ -575,7 +592,7 @@ export function applyCommand(input, command, now, questions = {}) {
 
 export function applyPlayerCommand(input, command, now, questions = {}) {
   const requestedAt = command.requestedAt ?? now;
-  const state = advanceTime(input, requestedAt);
+  const state = commandMatchesGame(input, command) ? advanceTime(input, requestedAt) : clone(input);
   state.playerSlots ||= { A: null, B: null };
   state.playerSlotEpoch ||= { A: 0, B: 0 };
   const team = command.team;
@@ -592,6 +609,8 @@ export function applyPlayerCommand(input, command, now, questions = {}) {
     state.updatedAt = now;
     return advanceTime(state, now);
   };
+
+  if (!commandMatchesGame(state, command)) return reject("This game has restarted. Scan the current QR code.");
 
   if (!["A", "B"].includes(team) || typeof command.uid !== "string"
     || !/^[a-f0-9]{64}$/.test(command.tokenHash || "")

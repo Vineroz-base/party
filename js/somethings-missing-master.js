@@ -36,12 +36,13 @@ function setStatus(text, isError = false) {
 }
 
 function authorized() {
-  return !!gameState && (!gameState.masterPinHash || currentPinHash === gameState.masterPinHash);
+  return !!gameState?.masterPinHash && currentPinHash === gameState.masterPinHash;
 }
 
 function updateButtons() {
   const unlocked = authorized() && !busy;
-  saveSetup.disabled = !unlocked || !pinInput.value;
+  saveSetup.disabled = busy || !gameState || !pinInput.value || (!!gameState.masterPinHash && !authorized());
+  $("restartGame").disabled = !unlocked;
   controls.startQuestion.disabled = !unlocked || gameState?.stage !== "ready" || gameState?.round >= 5;
   const canJudge = gameState?.stage === "question" && (gameState.round !== 4 || ["answer", "steal"].includes(gameState.r4?.phase));
   controls.correctAnswer.disabled = !unlocked || !canJudge;
@@ -140,7 +141,7 @@ function render() {
 }
 
 async function send(type, details = {}) {
-  if (!authorized()) {
+  if (!authorized() && !(type === "setup" && gameState && !gameState.masterPinHash && currentPinHash)) {
     setStatus("Enter the correct master PIN first.", true);
     return;
   }
@@ -149,7 +150,7 @@ async function send(type, details = {}) {
   try {
     const r4Attempt = gameState?.round === 4 && ["judgeCorrect", "judgeWrong", "useLifeline", "startLifelineClock"].includes(type)
       ? { questionKey: gameState.r4?.questionKey, r4Phase: gameState.r4?.phase } : {};
-    await submitMasterCommand({ type, ...details, ...r4Attempt }, currentPinHash, key => {
+    await submitMasterCommand({ type, ...details, ...r4Attempt, gameId: gameState.gameId || "legacy" }, currentPinHash, key => {
       pendingCommandKey = key;
       setStatus("Command queued; waiting for the game engine.");
     });
@@ -210,6 +211,12 @@ $("subtractMoney").addEventListener("click", () => send("adjustMoney", {
   amount: -Math.abs(Number($("adjustAmount").value))
 }));
 $("claimEngine").addEventListener("click", () => send("claimEngine", { engineUid: candidateUid }));
+$("restartGame").addEventListener("click", () => {
+  if (!authorized() || busy) return;
+  if (window.confirm("Restart the entire game? Scores, setup, PIN and both player slots will be cleared.")) {
+    void send("restartGame");
+  }
+});
 $("releaseSlotA").addEventListener("click", () => send("releasePlayerSlot", { team: "A" }));
 $("releaseSlotB").addEventListener("click", () => send("releasePlayerSlot", { team: "B" }));
 $("pickWinnerA").addEventListener("click", () => send("pickR4Winner", { team: "A" }));
@@ -240,10 +247,18 @@ async function start() {
       pendingCommandKey = null;
     }, error => setStatus(`Engine claim error: ${error.message}`, true));
     subscribeToState(snapshot => {
+      const previousGameId = gameState?.gameId || "legacy";
       gameState = snapshot.val();
       if (!gameState) {
         setStatus("Waiting for the game screen to initialize state.");
         return;
+      }
+      if ((gameState.gameId || "legacy") !== previousGameId) {
+        pinInput.value = "";
+        currentPinHash = null;
+        $("teamAInput").value = "Team A";
+        $("teamBInput").value = "Team B";
+        $("startingTeamInput").value = "A";
       }
       $("connectionStatus").textContent = "Connected";
       render();

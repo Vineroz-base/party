@@ -1,4 +1,4 @@
-import { advanceTime, createInitialState, displaySeconds, applyBuzz, applyCommand, applyPlayerCommand, finalRemaining, hasChoices } from "./somethings-missing-engine.mjs";
+import { advanceTime, createInitialState, displaySeconds, applyBuzz, applyCommand, applyPlayerCommand, commandMatchesGame, finalRemaining, hasChoices } from "./somethings-missing-engine.mjs";
 import {
   authReady,
   announceEngineCandidate,
@@ -204,13 +204,18 @@ async function processCommand(snapshot) {
   if (!state) throw new Error("Game state is missing");
   if (command.type === "claimEngine") {
     if (command.engineUid !== currentAuthUid()) return;
+    if (!commandMatchesGame(state, command)) {
+      await writeEngineClaimResult({ key, accepted: false, error: "Command belongs to a previous game." });
+      await removeCommand(key);
+      return;
+    }
     if (!state.masterPinHash || state.masterPinHash !== command.pinHash) {
       await writeEngineClaimResult({ key, accepted: false, error: "Master PIN rejected." });
       await removeCommand(key);
       return;
     }
     const result = await claimState(current => {
-      if (!current || !current.masterPinHash || current.masterPinHash !== command.pinHash) return;
+      if (!current || !commandMatchesGame(current, command) || !current.masterPinHash || current.masterPinHash !== command.pinHash) return;
       const next = applyCommand(current, command, serverNow(), questions);
       next.lastCommandKey = key;
       next.updatedAt = serverNow();
@@ -235,7 +240,7 @@ async function processCommand(snapshot) {
     const buzz = await readBuzz(state.r4.questionKey);
     if (buzz) state = applyBuzz(state, buzz, Math.max(serverNow(), buzz.buzzedAt));
   }
-  const next = applyCommand(state, command.type === "startQuestion" ? { ...command, questionKey: key } : command, serverNow(), questions);
+  const next = applyCommand(state, { ...command, commandId: key, ...(command.type === "startQuestion" ? { questionKey: key } : {}) }, serverNow(), questions);
   next.lastCommandKey = key;
   next.updatedAt = serverNow();
   await writeState(next);

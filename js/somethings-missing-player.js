@@ -52,7 +52,8 @@ async function claimSlot(state) {
       type: "claimSlot",
       team,
       tokenHash,
-      slotEpoch: qrEpoch
+      slotEpoch: qrEpoch,
+      gameId: state.gameId || "legacy"
     }, key => {
       pendingCommandKey = key;
       setStatus("Claim request sent to the game screen.");
@@ -101,7 +102,7 @@ function render() {
   if (!gameState) {
     setStatus("Connecting to the game.");
   } else if (!epochMatches) {
-    setStatus("This QR code is out of date. Scan the current code on the game screen.");
+    setStatus("This phone has been released or the game restarted. Scan the current QR code on the game screen.");
   } else if (gameState.round === 5) {
     setStatus("The Final is played on the game screen; phones are not needed.");
   } else if (ownsSlot && gameState.round === 4) {
@@ -162,6 +163,7 @@ async function sendLifeline(lifeline) {
       team,
       tokenHash,
       slotEpoch: qrEpoch,
+      gameId: gameState.gameId || "legacy",
       lifeline
     }, key => {
       pendingCommandKey = key;

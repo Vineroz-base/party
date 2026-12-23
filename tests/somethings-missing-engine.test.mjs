@@ -397,6 +397,68 @@ test("Final content does not introduce undefined round counts into fresh Firebas
   assert.deepEqual(state.questionCountByRound, { "1": 1, "2": 1, "3": 1, "4": 6 });
 });
 
+test("restart resets R1, R4 and Final while preserving engine and invalidating both slots", () => {
+  for (const round of [1, 4, 5]) {
+    let state = setupGame(0, m3Bank);
+    state.engineUid = "engine";
+    state.round = round;
+    state.stage = round === 5 ? "finalCountdown" : "question";
+    if (round === 5) state.final = { jackpot: 500, previewDeadline: 100, deadline: 100_000, durationMs: 99_900 };
+    if (round === 4) state.r4 = { phase: "armed", questionKey: "old-buzz", leaderAmount: 500 };
+    state.teams.A.money = 500;
+    state.teams.B.points = 2;
+    state.teams.A.lifelines.S = false;
+    state.playerSlotEpoch = { A: 3, B: 8 };
+    state.playerSlots = { A: { uid: "old-a", tokenHash: "a".repeat(64) }, B: { uid: "old-b", tokenHash: "b".repeat(64) } };
+    const wrong = applyCommand(state, { type: "restartGame", pinHash: "wrong", commandId: "reset-1" }, 1, m3Bank);
+    assert.equal(wrong.lastCommandAccepted, false);
+    assert.equal(wrong.round, round);
+    const reset = applyCommand(state, { type: "restartGame", pinHash, commandId: "reset-1" }, 1, m3Bank);
+    assert.equal(reset.lastCommandAccepted, true);
+    assert.equal(reset.gameId, "reset-1");
+    assert.equal(reset.engineUid, "engine");
+    assert.equal(reset.masterPinHash, null);
+    assert.equal(reset.round, 1);
+    assert.equal(reset.stage, "ready");
+    assert.equal(reset.teams.A.name, "Team A");
+    assert.equal(reset.teams.A.money, 0);
+    assert.equal(reset.teams.B.points, 0);
+    assert.deepEqual(reset.teams.A.lifelines, { S: true, I: true, M: true });
+    assert.deepEqual(reset.playerSlots, { A: null, B: null });
+    assert.deepEqual(reset.playerSlotEpoch, { A: 4, B: 9 });
+    assert.equal(reset.mainRemainingMs.A, 60_000);
+    assert.equal(reset.currentQuestion, null);
+    assert.equal(reset.final, undefined);
+    assert.equal(reset.r4, undefined);
+  }
+});
+
+test("restart rejects old master, claim, player and buzz records even after the same PIN is set", () => {
+  let state = setupGame(0, m3Bank);
+  state.engineUid = "engine";
+  state.playerSlots = { A: { uid: "a", tokenHash: "a".repeat(64) }, B: null };
+  state = applyCommand(state, { type: "restartGame", pinHash, commandId: "reset-1" }, 1, m3Bank);
+  for (const type of ["setup", "startQuestion", "claimEngine", "restartGame"]) {
+    const old = applyCommand(state, { type, pinHash, commandId: "old", engineUid: "old-engine" }, 2, m3Bank);
+    assert.equal(old.lastCommandAccepted, false);
+    assert.equal(old.masterPinHash, null);
+    assert.equal(old.engineUid, "engine");
+  }
+  state = applyCommand(state, { type: "setup", gameId: "reset-1", pinHash, requestedAt: 3 }, 3, m3Bank);
+  assert.equal(state.masterPinHash, pinHash);
+  assert.equal(applyCommand(state, { type: "startQuestion", pinHash }, 4, m3Bank).lastCommandAccepted, false);
+  const oldClaim = { type: "claimSlot", team: "A", uid: "a", tokenHash: "a".repeat(64), slotEpoch: 0 };
+  assert.equal(applyPlayerCommand(state, oldClaim, 4, m3Bank).lastPlayerCommand.accepted, false);
+  assert.equal(applyPlayerCommand(state, { ...oldClaim, gameId: "reset-1" }, 4, m3Bank).lastPlayerCommand.accepted, false);
+  state = applyPlayerCommand(state, { ...oldClaim, gameId: "reset-1", slotEpoch: 1, tokenHash: "b".repeat(64) }, 5, m3Bank);
+  assert.equal(state.lastPlayerCommand.accepted, true);
+  state.round = 4;
+  state.stage = "question";
+  state.r4 = { phase: "armed", questionKey: "new-question" };
+  const afterBuzz = applyBuzz(state, { questionKey: "old-question", team: "A", uid: "a", tokenHash: "a".repeat(64), buzzedAt: 5 }, 5);
+  assert.equal(afterBuzz.r4.phase, "armed");
+});
+
 function m3Command(state, type, now, details = {}, bank = m3Bank) {
   const attempt = state.round === 4 ? { questionKey: state.r4?.questionKey, r4Phase: state.r4?.phase } : {};
   return applyCommand(state, { type, pinHash, requestedAt: now, ...attempt, ...details }, now, bank);
