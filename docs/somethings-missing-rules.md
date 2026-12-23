@@ -1,4 +1,4 @@
-# Something's Missing — Party Edition: Game Rules Spec (v3.2)
+# Something's Missing — Party Edition: Game Rules Spec (v3.3)
 
 > Source of truth for the game engine. Based on TVB's 《弊傢伙！有嘢唔見咗！》, adapted for a party.
 > Items marked are engine defaults not yet confirmed by Freeman.
@@ -42,9 +42,10 @@
 |---|---|---|
 | **S — SOS** | 30 s | Player may consult teammates; **one answer only** |
 | **I — Ice** | 30 s | Unlimited guesses |
-| **M — Multiple Choice** | 5 s | 3 options shown on game page; answer within 5 s |
+| **M — Multiple Choice** | No limit | 3 options shown on game page; **one answer only** |
 
-- If the lifeline clock expires without a correct answer (or SOS's single answer is wrong), the answer is revealed and the question is marked wrong. In R4 this is a failed answer, so the other team gets the steal.
+- Selecting S or I immediately pauses the main and question clocks. Their 30 s countdown starts only when the master taps **Start lifeline clock**. M has no countdown: it pauses the clocks, shows the three choices, and accepts one judged answer. If no three choices are prepared for a question, M is unavailable.
+- If an S or I lifeline clock expires without a correct answer (or SOS's single answer is wrong), the answer is revealed and the question is marked wrong. For M, the master taps ✅ for a correct answer or ❌ for a wrong answer; the answer is revealed and the master then taps **Next question**. In R4 a failed lifeline is a failed answer, so the other team gets the steal.
 - After a lifeline question resolves, the main clock resumes from where it stopped on the next question.
   - Example: Team A has 60 s, uses 4 s on Q1, triggers Ice → 30 s Ice clock. Team A starts its next question with **56 s**.
 
@@ -63,7 +64,7 @@
 2. Player answers verbally; wrong guesses require no master input. There is no penalty and no skipping.
 3. Master taps ✅ → prize added, answer revealed, turn passes to the other team.
 4. If the 10 s timer expires → wrong answer, no prize, answer revealed, turn passes.
-5. Player may select a lifeline on their phone during their turn (see §4); master starts the lifeline clock.
+5. Player may select a lifeline on their phone during their turn (see §4). Selecting S or I pauses both clocks; the master starts the 30 s countdown with **Start lifeline clock**. M pauses both clocks but has no countdown.
 6. Between questions, both main clocks are paused. Master taps **Next question** to continue.
 7. Master may tap ❌ to end a question manually. ❌ is also used to submit the single SOS answer; it is not required for ordinary wrong guesses.
 
@@ -127,16 +128,17 @@
 
 ## 9. Game Page Display (minimum)
 
-- Centre: current image (original hidden until reveal), round title, question timer, lifeline clock.
+- On a 16:9 screen, team A is on the left, the question image is centred at the largest fitting size, and team B is on the right. The question timer or active lifeline clock is above the image. Layout scales to fit without page scrolling.
 - Sides: team name, money, main clock, remaining lifelines (S/I/M), active-turn highlight, join QR when the slot is empty.
-- R4: scoreboard (0–3), buzz-winner highlight.
-- Final: 6 slots ticking off, live draining Jackpot, countdown.
+- Reserve side-panel space for the R4 scoreboard (0–3) and centre space for the Final's six item slots (M3).
+- R4: scoreboard and buzz-winner highlight.
+- Final: six slots ticking off, live draining Jackpot, countdown.
 
 ## 10. Content & Implementation Scope
 
 - Questions ship in the repository as static JSON plus images; answer secrecy is out of scope.
 - New RTDB rules must be scoped only to this game's node and must not alter rules for other games.
 - Every page refresh recovers its view from RTDB. Phones write only commands; the game-page engine applies validated commands to authoritative state.
-- No animations or sound. Use a plain, readable, high-contrast projector UI.
+- No animations or sound. Use a plain, readable, high-contrast projector UI. Keep page colors, fonts, sizes, and spacing in CSS variables so later redesign is CSS-only.
 - Engine logic has unit tests for scoring, clocks, lifelines, R4 transfer, and Final drain using a fake clock. Other behavior is tested manually.
 - Edge cases such as multiple tabs, lost tokens, and near-simultaneous buzzes are handled by releasing the slot and rescanning; no extra coordination machinery is required.

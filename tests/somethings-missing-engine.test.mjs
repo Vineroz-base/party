@@ -22,19 +22,26 @@ const questionBank = {
 };
 const pinHash = "sha-256:demo";
 
-function setupGame(now = 0) {
-  const initial = createInitialState(questionBank);
+function setupGame(now = 0, bank = questionBank) {
+  const initial = createInitialState(bank);
   return applyCommand(initial, {
     type: "setup",
     pinHash,
     teamNames: { A: "Alpha", B: "Beta" },
     startingTeam: "A",
     requestedAt: now
-  }, now, questionBank);
+  }, now, bank);
 }
 
-function startQuestion(state, now = 0) {
-  return applyCommand(state, { type: "startQuestion", pinHash, requestedAt: now }, now, questionBank);
+function startQuestion(state, now = 0, bank = questionBank) {
+  return applyCommand(state, { type: "startQuestion", pinHash, requestedAt: now }, now, bank);
+}
+
+function bankWithChoices() {
+  return {
+    ...questionBank,
+    "1": [{ id: "r1-q01", image: "q.svg", answer: "answer", choices: ["A", "B", "C"] }]
+  };
 }
 
 test("round scoring values and remaining-second floor are correct", () => {
@@ -71,15 +78,63 @@ test("lifelines are consumed once per game and at most one per team per round", 
   assert.equal(consumeLifeline(team, "S"), false);
 });
 
-test("using a lifeline pauses main time and failed answer passes the turn", () => {
+test("S and I selection pauses clocks without starting a timer; master starts 30s clock explicitly", () => {
   let state = startQuestion(setupGame(), 1_000);
   state = applyCommand(state, { type: "useLifeline", pinHash, lifeline: "S", requestedAt: 5_000 }, 5_000, questionBank);
   assert.equal(state.mainRemainingMs.A, 56_000);
-  assert.equal(state.lifeline.deadline, 35_000);
-  state = applyCommand(state, { type: "judgeWrong", pinHash, requestedAt: 8_000 }, 8_000, questionBank);
+  assert.equal(state.mainDeadline, null);
+  assert.equal(state.questionDeadline, null);
+  assert.equal(state.lifeline.deadline, null);
+  state = advanceTime(state, 90_000);
+  assert.equal(state.stage, "question");
+  assert.equal(state.mainRemainingMs.A, 56_000);
+  state = applyCommand(state, { type: "startLifelineClock", pinHash, requestedAt: 90_000 }, 90_000, questionBank);
+  assert.equal(state.lifeline.deadline, 120_000);
+  state = applyCommand(state, { type: "judgeWrong", pinHash, requestedAt: 92_000 }, 92_000, questionBank);
   assert.equal(state.activeTeam, "B");
   assert.equal(state.stage, "resolved");
   assert.equal(state.teams.A.lifelines.S, false);
+
+  state = startQuestion(setupGame(), 0);
+  state = applyCommand(state, { type: "useLifeline", pinHash, lifeline: "I", requestedAt: 1_000 }, 1_000, questionBank);
+  assert.equal(state.lifeline.deadline, null);
+  state = applyCommand(state, { type: "startLifelineClock", pinHash, requestedAt: 12_345 }, 12_345, questionBank);
+  assert.equal(state.lifeline.deadline, 42_345);
+});
+
+test("M requires three choices, pauses clocks, has no timer, and accepts only one judged answer", () => {
+  let state = startQuestion(setupGame(), 0);
+  state = applyCommand(state, { type: "useLifeline", pinHash, lifeline: "M", requestedAt: 1_000 }, 1_000, questionBank);
+  assert.equal(state.lastCommandAccepted, false);
+  assert.equal(state.lifeline, null);
+
+  const bank = bankWithChoices();
+  state = startQuestion(setupGame(0, bank), 0, bank);
+  state = applyCommand(state, { type: "useLifeline", pinHash, lifeline: "M", requestedAt: 1_000 }, 1_000, bank);
+  assert.equal(state.lastCommandAccepted, true);
+  assert.equal(state.mainDeadline, null);
+  assert.equal(state.questionDeadline, null);
+  assert.equal(state.lifeline.deadline, null);
+  state = advanceTime(state, 180_000);
+  assert.equal(state.stage, "question");
+  state = applyCommand(state, { type: "judgeCorrect", pinHash, requestedAt: 180_001 }, 180_001, bank);
+  assert.equal(state.stage, "resolved");
+  assert.equal(state.teams.A.money, 300);
+  assert.equal(state.revealed, true);
+  const afterOneAnswer = applyCommand(state, { type: "judgeWrong", pinHash, requestedAt: 180_002 }, 180_002, bank);
+  assert.equal(afterOneAnswer.teams.A.money, 300);
+  assert.equal(afterOneAnswer.stage, "resolved");
+});
+
+test("pending and running S lifelines survive state refresh without consuming time early", () => {
+  let state = startQuestion(setupGame(), 0);
+  state = applyCommand(state, { type: "useLifeline", pinHash, lifeline: "S", requestedAt: 4_000 }, 4_000, questionBank);
+  const reconnected = structuredClone(state);
+  assert.equal(reconnected.lifeline.deadline, null);
+  assert.equal(advanceTime(reconnected, 60_000).stage, "question");
+  const started = applyCommand(reconnected, { type: "startLifelineClock", pinHash, requestedAt: 60_000 }, 60_000, questionBank);
+  assert.equal(started.lifeline.deadline, 90_000);
+  assert.equal(advanceTime(structuredClone(started), 90_500).stage, "resolved");
 });
 
 test("clock expiry ends the round and awards the other team's floored time bonus", () => {
@@ -125,10 +180,11 @@ test("a delayed tick resolves the first expired deadline and main-clock ties fir
   assert.equal(expired.stage, "roundComplete");
   assert.equal(expired.roundBonus, 6_000);
 
-  state = startQuestion(setupGame(), 0);
-  state = applyCommand(state, { type: "useLifeline", pinHash, lifeline: "M", requestedAt: 2_000 }, 2_000, questionBank);
+  const bank = bankWithChoices();
+  state = startQuestion(setupGame(0, bank), 0, bank);
+  state = applyCommand(state, { type: "useLifeline", pinHash, lifeline: "M", requestedAt: 2_000 }, 2_000, bank);
   expired = advanceTime(state, 90_000);
-  assert.equal(expired.stage, "resolved");
+  assert.equal(expired.stage, "question");
   assert.equal(expired.mainRemainingMs.A, 58_000);
 });
 
@@ -188,9 +244,10 @@ test("engine rejects commands without the active master PIN", () => {
 });
 
 test("undo restores the latest answer's money and lifeline but does not restore elapsed time", () => {
-  let state = startQuestion(setupGame(), 0);
-  state = applyCommand(state, { type: "useLifeline", pinHash, lifeline: "M", requestedAt: 2_000 }, 2_000, questionBank);
-  state = applyCommand(state, { type: "judgeCorrect", pinHash, requestedAt: 3_000 }, 3_000, questionBank);
+  const bank = bankWithChoices();
+  let state = startQuestion(setupGame(0, bank), 0, bank);
+  state = applyCommand(state, { type: "useLifeline", pinHash, lifeline: "M", requestedAt: 2_000 }, 2_000, bank);
+  state = applyCommand(state, { type: "judgeCorrect", pinHash, requestedAt: 3_000 }, 3_000, bank);
   assert.equal(state.mainRemainingMs.A, 58_000);
   assert.equal(state.teams.A.money, 300);
   state = applyCommand(state, { type: "undo", pinHash, requestedAt: 4_000 }, 4_000, questionBank);

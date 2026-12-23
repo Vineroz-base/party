@@ -1,5 +1,5 @@
 import { authReady, serverNow, submitMasterCommand, subscribeToEngineCandidate, subscribeToEngineClaimResult, subscribeToState } from "./somethings-missing-firebase.mjs";
-import { displaySeconds } from "./somethings-missing-engine.mjs";
+import { displaySeconds, hasChoices } from "./somethings-missing-engine.mjs";
 
 const $ = id => document.getElementById(id);
 const pinInput = $("pinInput");
@@ -17,6 +17,7 @@ const controls = {
   endRound: $("endRound"),
   nextRound: $("nextRound")
 };
+const startLifelineClock = $("startLifelineClock");
 let gameState = null;
 let currentPinHash = null;
 let busy = false;
@@ -31,7 +32,7 @@ async function hashPin(pin) {
 
 function setStatus(text, isError = false) {
   masterStatus.textContent = text;
-  masterStatus.style.color = isError ? "#fca5a5" : "";
+  masterStatus.classList.toggle("error", isError);
 }
 
 function authorized() {
@@ -57,9 +58,20 @@ function updateButtons() {
   document.querySelectorAll("[data-lifeline]").forEach(button => {
     const key = button.dataset.lifeline;
     const team = gameState?.teams?.[gameState.activeTeam];
-    button.disabled = !unlocked || gameState?.stage !== "question" || !!gameState?.lifeline
-      || !team?.lifelines?.[key] || !!team?.lifelinesUsedThisRound;
+    button.disabled = !unlocked || gameState?.stage !== "question" || gameState?.paused || !!gameState?.lifeline
+      || !team?.lifelines?.[key] || !!team?.lifelinesUsedThisRound
+      || (key === "M" && !hasChoices(gameState?.currentQuestion));
   });
+  startLifelineClock.disabled = !unlocked || gameState?.stage !== "question" || gameState?.paused
+    || !gameState?.lifeline || !["S", "I"].includes(gameState.lifeline.type)
+    || gameState.lifeline.deadline != null;
+  $("lifelineSelectionStatus").textContent = gameState?.lifeline
+    ? gameState.lifeline.type === "M"
+      ? "Multiple Choice selected: no countdown; master judges one answer."
+      : gameState.lifeline.deadline == null
+        ? `${gameState.lifeline.type} selected: clocks are paused. Start its 30-second clock when ready.`
+        : `${gameState.lifeline.type} clock is running.`
+    : "";
 }
 
 function render() {
@@ -169,6 +181,7 @@ $("claimEngine").addEventListener("click", () => send("claimEngine", { engineUid
 document.querySelectorAll("[data-lifeline]").forEach(button => {
   button.addEventListener("click", () => send("useLifeline", { lifeline: button.dataset.lifeline }));
 });
+startLifelineClock.addEventListener("click", () => send("startLifelineClock"));
 
 async function start() {
   try {

@@ -3,7 +3,6 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#111827">
   <title>Something's Missing — Master</title>
   <link rel="stylesheet" href="css/somethings-missing.css">
 </head>
@@ -56,10 +55,12 @@
       <div class="lifeline-controls">
         <h3>Start lifeline for active team</h3>
         <div class="button-grid three">
-          <button data-lifeline="S" class="button secondary" disabled>S · SOS · 30s</button>
-          <button data-lifeline="I" class="button secondary" disabled>I · Ice · 30s</button>
-          <button data-lifeline="M" class="button secondary" disabled>M · Choice · 5s</button>
+          <button data-lifeline="S" class="button secondary" disabled>Select S · SOS</button>
+          <button data-lifeline="I" class="button secondary" disabled>Select I · Ice</button>
+          <button data-lifeline="M" class="button secondary" disabled>Select M · Choice</button>
         </div>
+        <button id="startLifelineClock" class="button primary" disabled>Start lifeline clock</button>
+        <p id="lifelineSelectionStatus" class="muted" aria-live="polite"></p>
       </div>
     </section>
 
@@ -74,7 +75,7 @@
         </label>
         <label>Amount (HKD) <input id="adjustAmount" type="number" min="1" step="1" value="100"></label>
       </div>
-      <div class="button-grid" style="margin-top:.75rem">
+      <div class="button-grid money-adjust-actions">
         <button id="addMoney" class="button success" disabled>Add money</button>
         <button id="subtractMoney" class="button danger" disabled>Subtract money</button>
       </div>

@@ -5,9 +5,9 @@ export const ROUND_RULES = {
 };
 
 export const LIFELINE_RULES = {
-  S: { durationMs: 30_000 },
-  I: { durationMs: 30_000 },
-  M: { durationMs: 5_000 }
+  S: { durationMs: 30_000, answerLimit: 1 },
+  I: { durationMs: 30_000, answerLimit: Infinity },
+  M: { durationMs: null, answerLimit: 1 }
 };
 
 export const ANSWER_GRACE_MS = 500;
@@ -190,25 +190,37 @@ function applyAt(state, command, now, questions) {
       if (state.stage !== "question" || (!state.paused && !state.lifeline && state.mainDeadline == null)
         || (state.mainDeadline != null && now >= state.mainDeadline)) return state;
       const deadline = state.lifeline ? state.lifeline.deadline : state.questionDeadline;
-      if (!state.paused && !canAcceptMasterCorrect(deadline, command.requestedAt ?? now)) return state;
+      if (state.lifeline && ["S", "I"].includes(state.lifeline.type) && deadline == null) return state;
+      if (!state.lifeline?.type || state.lifeline.type !== "M") {
+        if (!state.paused && !canAcceptMasterCorrect(deadline, command.requestedAt ?? now)) return state;
+      }
       return finishQuestion(state, true, now);
     }
     case "judgeWrong": {
       if (state.stage !== "question" || (!state.paused && !state.lifeline && state.mainDeadline == null)
         || (state.mainDeadline != null && now >= state.mainDeadline)) return state;
+      if (state.lifeline && ["S", "I"].includes(state.lifeline.type) && state.lifeline.deadline == null) return state;
       return finishQuestion(state, false, now);
     }
     case "useLifeline": {
       if (state.stage !== "question" || state.paused || state.lifeline || state.mainDeadline == null || now >= state.mainDeadline) return state;
+      if (!LIFELINE_RULES[command.lifeline]) return state;
+      if (command.lifeline === "M" && !hasChoices(state.currentQuestion)) return state;
       const team = state.teams[state.activeTeam];
       if (!consumeLifeline(team, command.lifeline)) return state;
       pauseMainClock(state, now);
+      state.questionDeadline = null;
       state.lifeline = {
         type: command.lifeline,
-        deadline: now + LIFELINE_RULES[command.lifeline].durationMs
+        deadline: null
       };
       return state;
     }
+    case "startLifelineClock":
+      if (state.stage !== "question" || state.paused || !state.lifeline || !["S", "I"].includes(state.lifeline.type)
+        || state.lifeline.deadline != null) return state;
+      state.lifeline.deadline = now + LIFELINE_RULES[state.lifeline.type].durationMs;
+      return state;
     case "nextQuestion": {
       if (state.stage !== "resolved") return state;
       state.questionIndex += 1;
@@ -319,6 +331,11 @@ export function advanceTime(input, now) {
     return finishQuestion(state, false, questionExpiry);
   }
   return state;
+}
+
+export function hasChoices(question) {
+  return Array.isArray(question?.choices) && question.choices.length === 3
+    && question.choices.every(choice => typeof choice === "string" && choice.trim().length > 0);
 }
 
 export function applyCommand(input, command, now, questions = {}) {

@@ -1,4 +1,4 @@
-import { advanceTime, createInitialState, displaySeconds, applyCommand } from "./somethings-missing-engine.mjs";
+import { advanceTime, createInitialState, displaySeconds, applyCommand, hasChoices } from "./somethings-missing-engine.mjs";
 import {
   authReady,
   announceEngineCandidate,
@@ -67,7 +67,7 @@ function render() {
   elements.questionClock.textContent = state.paused
     ? questionRemaining == null ? "—" : displaySeconds(now + questionRemaining, now)
     : state.lifeline
-      ? displaySeconds(state.lifeline.deadline, now)
+      ? state.lifeline.deadline == null ? "—" : displaySeconds(state.lifeline.deadline, now)
       : displaySeconds(state.questionDeadline, now) || (state.stage === "question" ? "0" : "—");
   elements.questionNumber.textContent = state.currentQuestion
     ? `QUESTION ${state.questionIndex + 1}`
@@ -96,7 +96,7 @@ function render() {
     elements.answerReveal.textContent = `ANSWER: ${state.currentQuestion.answer}`;
     elements.answerReveal.classList.toggle("hidden", !state.revealed);
     elements.choicePanel.replaceChildren();
-    if (state.lifeline?.type === "M" && state.currentQuestion.choices?.length === 3) {
+    if (state.lifeline?.type === "M" && hasChoices(state.currentQuestion)) {
       state.currentQuestion.choices.forEach((choice, index) => {
         const option = document.createElement("span");
         option.textContent = `${String.fromCharCode(65 + index)}. ${choice}`;
@@ -116,9 +116,13 @@ function render() {
   }
 
   if (state.lifeline) {
-    elements.lifelineClock.textContent = state.paused
-      ? `Lifeline paused: ${displaySeconds(now + (state.pauseRemaining?.lifelineMs || 0), now)}s`
-      : `Lifeline: ${displaySeconds(state.lifeline.deadline, now)}s`;
+    elements.lifelineClock.textContent = state.lifeline.type === "M"
+      ? "Single answer · no timer"
+      : state.lifeline.deadline == null
+        ? "Awaiting master to start lifeline clock"
+        : state.paused
+          ? `Lifeline paused: ${displaySeconds(now + (state.pauseRemaining?.lifelineMs || 0), now)}s`
+          : `Lifeline: ${displaySeconds(state.lifeline.deadline, now)}s`;
   } else {
     elements.lifelineClock.textContent = "";
   }
@@ -213,7 +217,7 @@ async function start() {
       const now = serverNow();
       const timeIsUp = (currentState.mainDeadline != null && now >= currentState.mainDeadline)
         || (currentState.lifeline
-          ? now >= currentState.lifeline.deadline + 500
+          ? currentState.lifeline.deadline != null && now >= currentState.lifeline.deadline + 500
           : currentState.questionDeadline != null && now >= currentState.questionDeadline + 500);
       if (!timeIsUp) return;
       tickQueued = true;
