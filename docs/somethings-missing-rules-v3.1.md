@@ -1,0 +1,140 @@
+# Something's Missing — Party Edition: Game Rules Spec (v3.1)
+
+> Source of truth for the game engine. Based on TVB's 《弊傢伙！有嘢唔見咗！》, adapted for a party.
+> Items marked are engine defaults not yet confirmed by Freeman.
+
+## 1. Roles & Devices
+
+| Page | Device | Purpose |
+|---|---|---|
+| Game page | Big screen/laptop | Runs the game engine and shows the question image, timers, team info (Team A left, Team B right), and join QR codes |
+| Player page | Phone (one per active player) | Controller: lifeline choice (R1–3), buzzer (R4) |
+| Master page | Phone (mobile-first) | Controls the game flow and judges answers |
+
+- Static Pages host the pages and question content. Firebase Realtime Database (RTDB) stores live game data; there is no separate backend.
+- The game page runs the engine and is the only client that writes authoritative game state to this game's RTDB node. The master and player pages write commands to their own command nodes; the engine validates and applies them.
+- Two teams: **A** and **B**. Each team has **one active player slot** at a time.
+- This is a party-game trust model, not a hostile-client security boundary. The master PIN and browser engine are client-side; answer secrecy is out of scope.
+
+## 2. Player Slots
+
+- Game page shows a join QR per team **while that team's slot is empty**.
+- Scanning the QR claims the slot; the QR is then hidden.
+- Master page has a **Release slot** button per team: the current phone is disconnected from the slot (shows "Released"), and the game page shows the QR again for a new scan.
+- A phone that refreshes or reconnects resumes its slot with its device token unless it was released. A released or token-less phone can rescan to claim a new token.
+- Slot release is disabled while a question is running.
+- Officially one different player per round for R1–R4. The engine does not enforce identity; the master manages swaps.
+
+## 3. Money
+
+- Fake HKD. Each team has a running total, starting at $0.
+- Losing team ultimately wins nothing (their money only feeds the Jackpot).
+
+## 4. Lifelines ("SIM")
+
+- Each team owns **S, I, M — each usable once per game**.
+- **At most one lifeline per team per round.** Unused lifelines carry over to later rounds (including R4).
+- **Not available in the Final.**
+- Using a lifeline **stops the main clock and the 10 s question timer**; the lifeline has its own clock, unaffected by the main clock.
+
+| Lifeline | Clock | Answering |
+|---|---|---|
+| **S — SOS** | 30 s | Player may consult teammates; **one answer only** |
+| **I — Ice** | 30 s | Unlimited guesses |
+| **M — Multiple Choice** | 5 s | 3 options shown on game page; answer within 5 s |
+
+- If the lifeline clock expires without a correct answer (or SOS's single answer is wrong), the answer is revealed and the question is marked wrong. In R4 this is a failed answer, so the other team gets the steal.
+- After a lifeline question resolves, the main clock resumes from where it stopped on the next question.
+  - Example: Team A has 60 s, uses 4 s on Q1, triggers Ice → 30 s Ice clock. Team A starts its next question with **56 s**.
+
+## 5. Rounds 1–3 — Alternating Chess-Clock Rounds
+
+| Round | Main clock per team | Prize per correct answer | Time bonus |
+|---|---|---|---|
+| R1 | 60 s | $300 | $100 / remaining second |
+| R2 | 50 s | $500 | $100 / remaining second |
+| R3 | 40 s | $800 | $100 / remaining second |
+
+**Who starts:** physical coin flip before R1; master selects the starting team in the system. Starting team alternates each round (R2 = other team, R3 = same as R1, R4 not applicable).
+
+**Per question:**
+1. Master taps **Start question** → image shown on game page; the active team's main clock and a **10 s question timer** run together.
+2. Player answers verbally; wrong guesses require no master input. There is no penalty and no skipping.
+3. Master taps ✅ → prize added, answer revealed, turn passes to the other team.
+4. If the 10 s timer expires → wrong answer, no prize, answer revealed, turn passes.
+5. Player may select a lifeline on their phone during their turn (see §4); master starts the lifeline clock.
+6. Between questions, both main clocks are paused. Master taps **Next question** to continue.
+7. Master may tap ❌ to end a question manually. ❌ is also used to submit the single SOS answer; it is not required for ordinary wrong guesses.
+
+**Deadlines:** countdowns use absolute deadlines derived from Firebase server time (`.info/serverTimeOffset`). Expiry wins ties. For the master's ✅ tap only, allow a 0.5 s reaction grace after a question/lifeline deadline; the answer is accepted only if its server-time estimate is strictly before `deadline + 500 ms`. At or after that boundary, expiry wins. The main clock reaching zero ends the round immediately and does not receive this grace.
+
+**Round end:**
+- As soon as either team's main clock reaches 0, the round ends immediately. The other team gets **remaining whole seconds × $100**. Fractional seconds are floored.
+- If the question bank for the round runs out first, the master taps **End round**. No time bonus is awarded to either team. The master can override this.
+
+## 6. Round 4 — Buzzer Round (Best of 5)
+
+- One player per team. Player phones show **only the buzzer button**.
+- 5 questions. Correct = 1 point. First to 3, or higher score after 5. If tied after 5, play extra questions until one team answers correctly. If questions run out during sudden death, the master picks the winner.
+
+**Per question:**
+1. Master taps **Start question** → image shown; buzzers armed.
+2. First committed write to the RTDB buzz node wins; both buzzers lock.
+3. The buzzing team has **5 s from the buzz** to answer **or** use a lifeline (master selects a lifeline on the master page; the lifeline clock replaces the 5 s).
+4. ✅ → 1 point. ❌ (or timeout) → other team gets a **5 s steal immediately after the wrong answer** (same lifeline option, if available and unused this round).
+5. Steal ✅ → 1 point to stealer. Steal ❌ (including a failed lifeline) → nobody scores.
+6. Master taps **Next question**.
+
+**R4 result:**
+- **Leader amount** = the money of the team that led after R3.
+- R4 winner **receives the leader amount** in addition to its own money. If the R3 leader also wins R4, its money doubles.
+- If tied after R3, the leader amount = that tied amount.
+- R4 winner advances to the Final.
+
+## 7. Final — Jackpot
+
+- **Jackpot** = Team A money + Team B money after R4.
+- Finalist team is guaranteed **10% of the Jackpot** regardless of outcome.
+- Any 2 players from the finalist team look at the big screen and shout answers. No phones are needed.
+- One image with **6 missing items**. Master page shows **6 buttons**; master taps each one when it is answered correctly (any order, unlimited guesses).
+
+**Time limit by Jackpot:**
+
+| Jackpot | Countdown |
+|---|---|
+| ≤ $30,000 | 60 s |
+| $30,001 – $40,000 | 70 s |
+| $40,001 – $50,000 | 80 s |
+| > $50,000 | 90 s |
+
+**Flow:**
+1. Master starts the Final → **10 s preview** (answers already accepted; Jackpot does not drain).
+2. Countdown starts → displayed Jackpot **drains linearly to $0** over the countdown.
+3. All 6 correct before preview ends → award the full Jackpot plus the 10% guarantee.
+4. Otherwise, when the countdown ends, the finalist wins the remaining amount plus the 10% guarantee. Amounts are rounded to the nearest dollar.
+
+## 8. Master Controls (minimum)
+
+- Setup: team names, choose starting team, master PIN, release slot A/B (disabled during a running question).
+- Per question: Start, ✅, ❌, Next question, reveal answer.
+- Lifelines: start lifeline clock; in R4, select a lifeline on behalf of the buzzing team.
+- Clocks: pause/resume (emergency).
+- Round: End round (override), advance to the next round.
+- **Undo last money change** (including its points and lifeline effects), only before **Next**; time is not restored.
+- Manual money adjustment ±.
+
+## 9. Game Page Display (minimum)
+
+- Centre: current image (original hidden until reveal), round title, question timer, lifeline clock.
+- Sides: team name, money, main clock, remaining lifelines (S/I/M), active-turn highlight, join QR when the slot is empty.
+- R4: scoreboard (0–3), buzz-winner highlight.
+- Final: 6 slots ticking off, live draining Jackpot, countdown.
+
+## 10. Content & Implementation Scope
+
+- Questions ship in the repository as static JSON plus images; answer secrecy is out of scope.
+- New RTDB rules must be scoped only to this game's node and must not alter rules for other games.
+- Every page refresh recovers its view from RTDB. Phones write only commands; the game-page engine applies validated commands to authoritative state.
+- No animations or sound. Use a plain, readable, high-contrast projector UI.
+- Engine logic has unit tests for scoring, clocks, lifelines, R4 transfer, and Final drain using a fake clock. Other behavior is tested manually.
+- Edge cases such as multiple tabs, lost tokens, and near-simultaneous buzzes are handled by releasing the slot and rescanning; no extra coordination machinery is required.
