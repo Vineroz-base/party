@@ -1,4 +1,4 @@
-# Something's Missing RTDB schema (M1)
+# Something's Missing RTDB schema (M1.5)
 
 Live data is isolated under `/somethingsMissing`; it does not share paths with Tap or other games.
 
@@ -43,10 +43,20 @@ Live data is isolated under `/somethingsMissing`; it does not share paths with T
         pinHash: string
         requestedAt: Firebase server timestamp
         ...command-specific fields
+  /engineCandidate
+    uid: string
+  /engineClaimResult
+    key: string
+    accepted: boolean
+    error: string (only on rejection)
 ```
 
 The engine additionally stores question undo snapshots and question counts in `state`; they follow the same M1-only schema version. `mainDeadline`, `questionDeadline`, and `lifeline.deadline` are absolute milliseconds on the Firebase server-time estimate. Pages display remaining time locally using `.info/serverTimeOffset`; they do not write countdown ticks.
 
-M1 master command types are `setup`, `startQuestion`, `judgeCorrect`, `judgeWrong`, `useLifeline`, `nextQuestion`, `endRound`, `nextRound`, `pause`, `resume`, `adjustMoney`, `undo`, and `reveal`. The game-page engine validates the current stage, PIN hash, deadlines, lifeline availability, and command-specific values before updating `/state`. The master phone writes only under `/commands/master`; it never writes `/state`.
+M1.5 master command types are `setup`, `startQuestion`, `judgeCorrect`, `judgeWrong`, `useLifeline`, `nextQuestion`, `endRound`, `nextRound`, `pause`, `resume`, `adjustMoney`, `undo`, `reveal`, and `claimEngine`. The game-page engine validates the current stage, PIN hash, deadlines, lifeline availability, and command-specific values before updating `/state`. The master phone writes only under `/commands/master`; it never writes `/state`.
 
-The rules fragment binds subsequent `/state` writes to the anonymous UID recorded by the engine on initial state creation. Commands are writable by signed-in clients; the master PIN and browser code are not strong authentication. Do not deploy the fragment as a complete root rules file. Merge its `somethingsMissing` child into the deployed RTDB rules only after checking the live rules and confirming all other game paths are preserved.
+When the laptop's anonymous UID changes, open the game page on that laptop, enter the existing PIN on the master phone, and tap **Claim new game screen**. The replacement game page checks the PIN and transactionally updates `engineUid`, then resumes queued commands and timers. As an emergency fallback, delete `/somethingsMissing/state` in the Firebase console; this erases the game state and starts a new game, not a recovery of scores.
+
+The complete merged rules are `firebase/somethings-missing.rules.jsonc`; the diff against the supplied live rules is `firebase/somethings-missing-rules.diff`. The Firebase console rules editor accepts the included comment. Before pasting, compare the live rules to the supplied baseline: a replacement would overwrite subsequent changes. No rules are deployed automatically.
+
+The state rule permits the current engine UID to write state. A new UID can take over when it matches the announced candidate and the pending claim command referenced by the state. The browser PIN check is not server-enforced and can be bypassed by a modified client. Commands and claim results are also writable by signed-in clients; these rules are for a trusted party, not protection against hostile clients.

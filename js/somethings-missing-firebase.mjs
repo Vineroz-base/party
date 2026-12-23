@@ -8,6 +8,7 @@ import {
   push,
   ref,
   remove,
+  runTransaction,
   serverTimestamp,
   set
 } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-database.js";
@@ -29,6 +30,8 @@ const auth = getAuth(app);
 export const authReady = signInAnonymously(auth);
 export const stateRef = ref(database, "somethingsMissing/state");
 export const masterCommandRef = ref(database, "somethingsMissing/commands/master");
+const engineCandidateRef = ref(database, "somethingsMissing/engineCandidate");
+const engineClaimResultRef = ref(database, "somethingsMissing/engineClaimResult");
 let serverTimeOffset = 0;
 
 onValue(ref(database, ".info/serverTimeOffset"), snapshot => {
@@ -54,6 +57,26 @@ export async function writeState(state) {
 export async function readState() {
   const snapshot = await get(stateRef);
   return snapshot.exists() ? snapshot.val() : null;
+}
+
+export async function announceEngineCandidate(uid) {
+  await set(engineCandidateRef, { uid });
+}
+
+export function subscribeToEngineCandidate(callback, onError) {
+  return onValue(engineCandidateRef, callback, onError);
+}
+
+export function subscribeToEngineClaimResult(callback, onError) {
+  return onValue(engineClaimResultRef, callback, onError);
+}
+
+export async function writeEngineClaimResult(result) {
+  await set(engineClaimResultRef, result);
+}
+
+export async function claimState(update) {
+  return runTransaction(stateRef, update, { applyLocally: false });
 }
 
 export async function submitMasterCommand(command, pinHash, onQueued) {

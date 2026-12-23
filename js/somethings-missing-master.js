@@ -1,4 +1,4 @@
-import { authReady, serverNow, submitMasterCommand, subscribeToState } from "./somethings-missing-firebase.mjs";
+import { authReady, serverNow, submitMasterCommand, subscribeToEngineCandidate, subscribeToEngineClaimResult, subscribeToState } from "./somethings-missing-firebase.mjs";
 import { displaySeconds } from "./somethings-missing-engine.mjs";
 
 const $ = id => document.getElementById(id);
@@ -21,6 +21,7 @@ let gameState = null;
 let currentPinHash = null;
 let busy = false;
 let pendingCommandKey = null;
+let candidateUid = null;
 
 async function hashPin(pin) {
   const bytes = new TextEncoder().encode(pin);
@@ -50,6 +51,7 @@ function updateButtons() {
   controls.resumeClocks.disabled = !unlocked || gameState?.stage !== "question" || !gameState?.paused;
   controls.endRound.disabled = !unlocked || !["ready", "question", "resolved"].includes(gameState?.stage);
   controls.nextRound.disabled = !unlocked || gameState?.stage !== "roundComplete" || gameState?.round >= 3;
+  $("claimEngine").disabled = !unlocked || !gameState?.masterPinHash || !candidateUid || candidateUid === gameState?.engineUid;
   $("addMoney").disabled = !unlocked || gameState?.stage === "question" || !Number($("adjustAmount").value);
   $("subtractMoney").disabled = !unlocked || gameState?.stage === "question" || !Number($("adjustAmount").value);
   document.querySelectorAll("[data-lifeline]").forEach(button => {
@@ -162,6 +164,7 @@ $("subtractMoney").addEventListener("click", () => send("adjustMoney", {
   team: $("adjustTeam").value,
   amount: -Math.abs(Number($("adjustAmount").value))
 }));
+$("claimEngine").addEventListener("click", () => send("claimEngine", { engineUid: candidateUid }));
 
 document.querySelectorAll("[data-lifeline]").forEach(button => {
   button.addEventListener("click", () => send("useLifeline", { lifeline: button.dataset.lifeline }));
@@ -170,6 +173,18 @@ document.querySelectorAll("[data-lifeline]").forEach(button => {
 async function start() {
   try {
     await authReady;
+    subscribeToEngineCandidate(snapshot => {
+      candidateUid = snapshot.val()?.uid || null;
+      $("engineCandidateStatus").textContent = candidateUid && candidateUid !== gameState?.engineUid
+        ? "A new game screen is waiting for takeover." : "No new game screen waiting.";
+      updateButtons();
+    }, error => setStatus(`Engine candidate error: ${error.message}`, true));
+    subscribeToEngineClaimResult(snapshot => {
+      const result = snapshot.val();
+      if (!result || result.key !== pendingCommandKey) return;
+      setStatus(result.accepted ? "New game screen claimed." : result.error || "Engine claim rejected.", !result.accepted);
+      pendingCommandKey = null;
+    }, error => setStatus(`Engine claim error: ${error.message}`, true));
     subscribeToState(snapshot => {
       gameState = snapshot.val();
       if (!gameState) {

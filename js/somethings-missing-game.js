@@ -1,13 +1,16 @@
 import { advanceTime, createInitialState, displaySeconds, applyCommand } from "./somethings-missing-engine.mjs";
 import {
   authReady,
+  announceEngineCandidate,
+  claimState,
   currentAuthUid,
   readState,
   removeCommand,
   serverNow,
   subscribeToCommands,
   subscribeToState,
-  writeState
+  writeState,
+  writeEngineClaimResult
 } from "./somethings-missing-firebase.mjs";
 
 const $ = id => document.getElementById(id);
@@ -34,6 +37,7 @@ let questions = {};
 let currentState = null;
 let commandQueue = Promise.resolve();
 let tickQueued = false;
+let unsubscribeCommands = null;
 
 function showError(error) {
   console.error("Something's Missing engine error:", error);
@@ -144,6 +148,29 @@ async function processCommand(snapshot) {
   const command = snapshot.val();
   const state = await readState();
   if (!state) throw new Error("Game state is missing");
+  if (command.type === "claimEngine") {
+    if (command.engineUid !== currentAuthUid()) return;
+    if (!state.masterPinHash || state.masterPinHash !== command.pinHash) {
+      await writeEngineClaimResult({ key, accepted: false, error: "Master PIN rejected." });
+      await removeCommand(key);
+      return;
+    }
+    const result = await claimState(current => {
+      if (!current || !current.masterPinHash || current.masterPinHash !== command.pinHash) return;
+      const next = applyCommand(current, command, serverNow(), questions);
+      next.lastCommandKey = key;
+      next.updatedAt = serverNow();
+      return next;
+    });
+    if (!result.committed) throw new Error("Engine claim failed; state or PIN changed.");
+    await writeEngineClaimResult({ key, accepted: true });
+    await removeCommand(key);
+    currentState = result.snapshot.val();
+    render();
+    subscribeCommands();
+    return;
+  }
+  if (state.engineUid !== currentAuthUid()) return;
   if (state.lastCommandKey === key) {
     await removeCommand(key);
     return;
@@ -157,24 +184,32 @@ async function processCommand(snapshot) {
   await removeCommand(key);
 }
 
+function subscribeCommands() {
+  if (unsubscribeCommands) unsubscribeCommands();
+  unsubscribeCommands = subscribeToCommands(snapshot => {
+    enqueue(() => processCommand(snapshot));
+  }, showError);
+}
+
 async function start() {
   try {
     await authReady;
     await loadQuestions();
     const state = await readState();
     if (!state) await writeState(createInitialState(questions, currentAuthUid()));
+    else if (state.engineUid !== currentAuthUid()) await announceEngineCandidate(currentAuthUid());
     subscribeToState(snapshot => {
       currentState = snapshot.val();
-      elements.connection.textContent = "Connected · engine running";
+      elements.connection.textContent = currentState?.engineUid === currentAuthUid()
+        ? "Connected · engine running"
+        : "Waiting for master to claim this game screen";
       elements.connection.classList.remove("error");
       render();
     }, showError);
-    subscribeToCommands(snapshot => {
-      enqueue(() => processCommand(snapshot));
-    }, showError);
+    subscribeCommands();
     window.setInterval(() => {
       render();
-      if (!currentState || currentState.stage !== "question" || tickQueued) return;
+      if (!currentState || currentState.engineUid !== currentAuthUid() || currentState.stage !== "question" || currentState.paused || tickQueued) return;
       const now = serverNow();
       const timeIsUp = (currentState.mainDeadline != null && now >= currentState.mainDeadline)
         || (currentState.lifeline

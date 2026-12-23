@@ -1,0 +1,30 @@
+--- supplied-live-rules
++++ merged-rules
+@@ -13,6 +13,27 @@
+         ".read": true,
+         ".write": "auth != null"
+       }
++    },
++    "somethingsMissing": {
++      ".read": "auth != null",
++      "state": {
++        ".write": "auth != null && newData.child('engineUid').val() == auth.uid && (!data.exists() || data.child('engineUid').val() == auth.uid || (root.child('somethingsMissing/engineCandidate/uid').val() == auth.uid && root.child('somethingsMissing/commands/master').child(newData.child('lastCommandKey').val()).child('type').val() == 'claimEngine' && root.child('somethingsMissing/commands/master').child(newData.child('lastCommandKey').val()).child('engineUid').val() == auth.uid))",
++        ".validate": "newData.hasChildren(['schemaVersion', 'stage', 'round', 'teams', 'engineUid'])"
++      },
++      "commands": {
++        "master": {
++          "$commandId": {
++            ".write": "auth != null",
++            ".validate": "newData.hasChildren(['type', 'requestedAt', 'pinHash'])"
++          }
++        }
++      },
++      "engineCandidate": {
++        ".write": "auth != null && (!newData.exists() || newData.child('uid').val() == auth.uid)"
++      },
++      "engineClaimResult": {
++        ".write": "auth != null"
++      }
+     }
+   }
+ }

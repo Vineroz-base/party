@@ -90,9 +90,9 @@ export function drainedJackpot(jackpot, elapsedMs, durationMs) {
   return Math.max(0, Math.round(jackpot * remaining));
 }
 
-export function finalPayout(jackpot, remainingJackpot, solvedCount, totalItems = 6) {
+export function finalPayout(jackpot, remainingJackpot, solvedCount, duringPreview = false) {
   const guarantee = Math.round(jackpot * 0.1);
-  const finalPrize = solvedCount >= totalItems ? jackpot : remainingJackpot;
+  const finalPrize = solvedCount >= 6 ? (duringPreview ? jackpot : remainingJackpot) : 0;
   return { guarantee, finalPrize: Math.round(finalPrize), total: guarantee + Math.round(finalPrize) };
 }
 
@@ -221,9 +221,10 @@ function applyAt(state, command, now, questions) {
       state.lifeline = null;
       state.paused = false;
       state.pauseRemaining = null;
-      state.teams.A.lifelinesUsedThisRound = false;
-      state.teams.B.lifelinesUsedThisRound = false;
       state.stage = "ready";
+      if (!(questions[String(state.round)] || [])[state.questionIndex]) {
+        return finishRound(state, "questionsExhausted");
+      }
       return state;
     }
     case "endRound":
@@ -296,6 +297,10 @@ function applyAt(state, command, now, questions) {
       if (!state.currentQuestion || state.revealed) return state;
       state.revealed = true;
       return state;
+    case "claimEngine":
+      if (typeof command.engineUid !== "string" || !command.engineUid) return state;
+      state.engineUid = command.engineUid;
+      return state;
     default:
       return state;
   }
@@ -304,13 +309,14 @@ function applyAt(state, command, now, questions) {
 export function advanceTime(input, now) {
   const state = clone(input);
   if (state.stage !== "question" || state.paused) return state;
-  if (state.mainDeadline != null && now >= state.mainDeadline) {
+  const deadline = state.lifeline ? state.lifeline.deadline : state.questionDeadline;
+  const questionExpiry = deadline == null ? Infinity : deadline + ANSWER_GRACE_MS;
+  if (state.mainDeadline != null && now >= state.mainDeadline && state.mainDeadline <= questionExpiry) {
     state.mainRemainingMs[state.activeTeam] = 0;
     return finishRound(state, "clock");
   }
-  const deadline = state.lifeline ? state.lifeline.deadline : state.questionDeadline;
-  if (deadline != null && now >= deadline + ANSWER_GRACE_MS) {
-    return finishQuestion(state, false, deadline + ANSWER_GRACE_MS);
+  if (now >= questionExpiry) {
+    return finishQuestion(state, false, questionExpiry);
   }
   return state;
 }

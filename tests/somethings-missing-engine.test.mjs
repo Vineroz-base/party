@@ -83,11 +83,73 @@ test("using a lifeline pauses main time and failed answer passes the turn", () =
 });
 
 test("clock expiry ends the round and awards the other team's floored time bonus", () => {
-  const state = startQuestion(setupGame(), 0);
+  const ready = setupGame();
+  ready.mainRemainingMs.A = 5_000;
+  const state = startQuestion(ready, 0);
   const expired = advanceTime(state, 60_000);
   assert.equal(expired.stage, "roundComplete");
   assert.equal(expired.roundBonus, 6_000);
   assert.equal(expired.teams.B.money, 6_000);
+});
+
+test("lifeline use persists across questions until the next round", () => {
+  const bank = { ...questionBank, "1": Array.from({ length: 3 }, (_, i) => ({ id: `q${i}`, answer: "a" })) };
+  let state = startQuestion(setupGame(), 0);
+  state = applyCommand(state, { type: "useLifeline", pinHash, lifeline: "S", requestedAt: 1_000 }, 1_000, bank);
+  state = applyCommand(state, { type: "judgeWrong", pinHash, requestedAt: 2_000 }, 2_000, bank);
+  state = applyCommand(state, { type: "nextQuestion", pinHash, requestedAt: 3_000 }, 3_000, bank);
+  state = applyCommand(state, { type: "startQuestion", pinHash, requestedAt: 4_000 }, 4_000, bank);
+  state = applyCommand(state, { type: "judgeWrong", pinHash, requestedAt: 5_000 }, 5_000, bank);
+  state = applyCommand(state, { type: "nextQuestion", pinHash, requestedAt: 6_000 }, 6_000, bank);
+  state = applyCommand(state, { type: "startQuestion", pinHash, requestedAt: 7_000 }, 7_000, bank);
+  state = applyCommand(state, { type: "useLifeline", pinHash, lifeline: "I", requestedAt: 8_000 }, 8_000, bank);
+  assert.equal(state.lastCommandAccepted, false);
+  assert.equal(state.teams.A.lifelines.I, true);
+  state = applyCommand(state, { type: "endRound", pinHash, requestedAt: 9_000 }, 9_000, bank);
+  state = applyCommand(state, { type: "nextRound", pinHash, requestedAt: 10_000 }, 10_000, bank);
+  assert.equal(state.teams.A.lifelinesUsedThisRound, false);
+  assert.equal(state.teams.A.lifelines.S, false);
+});
+
+test("a delayed tick resolves the first expired deadline and main-clock ties first", () => {
+  let state = startQuestion(setupGame(), 0);
+  let expired = advanceTime(state, 90_000);
+  assert.equal(expired.stage, "resolved");
+  assert.equal(expired.activeTeam, "B");
+  assert.equal(expired.mainRemainingMs.A, 49_500);
+  assert.equal(expired.teams.B.money, 0);
+
+  state = startQuestion(setupGame(), 0);
+  state.mainDeadline = state.questionDeadline + ANSWER_GRACE_MS;
+  expired = advanceTime(state, 90_000);
+  assert.equal(expired.stage, "roundComplete");
+  assert.equal(expired.roundBonus, 6_000);
+
+  state = startQuestion(setupGame(), 0);
+  state = applyCommand(state, { type: "useLifeline", pinHash, lifeline: "M", requestedAt: 2_000 }, 2_000, questionBank);
+  expired = advanceTime(state, 90_000);
+  assert.equal(expired.stage, "resolved");
+  assert.equal(expired.mainRemainingMs.A, 58_000);
+});
+
+test("exhausted question bank ends the round without a time bonus", () => {
+  let state = startQuestion(setupGame(), 0);
+  state = applyCommand(state, { type: "judgeWrong", pinHash, requestedAt: 1_000 }, 1_000, questionBank);
+  state = applyCommand(state, { type: "nextQuestion", pinHash, requestedAt: 2_000 }, 2_000, questionBank);
+  assert.equal(state.stage, "roundComplete");
+  assert.equal(state.roundEndReason, "questionsExhausted");
+  assert.equal(state.roundBonus, 0);
+});
+
+test("claimEngine accepts the PIN and new UID and rejects the wrong PIN", () => {
+  const state = setupGame();
+  state.engineUid = "old-uid";
+  const wrong = applyCommand(state, { type: "claimEngine", pinHash: "wrong", engineUid: "new-uid", requestedAt: 1 }, 1, questionBank);
+  assert.equal(wrong.engineUid, "old-uid");
+  assert.equal(wrong.lastCommandAccepted, false);
+  const claimed = applyCommand(state, { type: "claimEngine", pinHash, engineUid: "new-uid", requestedAt: 1 }, 1, questionBank);
+  assert.equal(claimed.engineUid, "new-uid");
+  assert.equal(claimed.lastCommandAccepted, true);
 });
 
 test("pause and resume preserve each running deadline without consuming time", () => {
@@ -145,17 +207,22 @@ test("R4 transfers the leader amount to the winner without changing the losing t
   assert.equal(teams.B.money, 1_100);
 });
 
-test("Final drain is linear and solving all six awards full jackpot plus guarantee", () => {
+test("Final pays full jackpot during preview, remaining jackpot during countdown, or guarantee on failure", () => {
   assert.equal(drainedJackpot(20_000, 30_000, 60_000), 10_000);
   assert.equal(drainedJackpot(20_000, 60_000, 60_000), 0);
-  assert.deepEqual(finalPayout(20_000, 3_000, 6), {
+  assert.deepEqual(finalPayout(20_000, 3_000, 6, true), {
     guarantee: 2_000,
     finalPrize: 20_000,
     total: 22_000
   });
-  assert.deepEqual(finalPayout(20_000, 3_000, 5), {
+  assert.deepEqual(finalPayout(20_000, 3_000, 6, false), {
     guarantee: 2_000,
     finalPrize: 3_000,
     total: 5_000
+  });
+  assert.deepEqual(finalPayout(20_000, 3_000, 5, false), {
+    guarantee: 2_000,
+    finalPrize: 0,
+    total: 2_000
   });
 });

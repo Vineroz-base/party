@@ -1,4 +1,4 @@
-# Something's Missing — Party Edition: Game Rules Spec (v3.1)
+# Something's Missing — Party Edition: Game Rules Spec (v3.2)
 
 > Source of truth for the game engine. Based on TVB's 《弊傢伙！有嘢唔見咗！》, adapted for a party.
 > Items marked are engine defaults not yet confirmed by Freeman.
@@ -12,7 +12,7 @@
 | Master page | Phone (mobile-first) | Controls the game flow and judges answers |
 
 - Static Pages host the pages and question content. Firebase Realtime Database (RTDB) stores live game data; there is no separate backend.
-- The game page runs the engine and is the only client that writes authoritative game state to this game's RTDB node. The master and player pages write commands to their own command nodes; the engine validates and applies them.
+- The game page runs the engine and is the only client that writes authoritative game state to this game's RTDB node. The master page writes to the shared master command node and player pages write to their own command nodes; the engine validates and applies them.
 - Two teams: **A** and **B**. Each team has **one active player slot** at a time.
 - This is a party-game trust model, not a hostile-client security boundary. The master PIN and browser engine are client-side; answer secrecy is out of scope.
 
@@ -34,6 +34,7 @@
 
 - Each team owns **S, I, M — each usable once per game**.
 - **At most one lifeline per team per round.** Unused lifelines carry over to later rounds (including R4).
+- The per-round usage flag resets at the start of the next round, not between questions.
 - **Not available in the Final.**
 - Using a lifeline **stops the main clock and the 10 s question timer**; the lifeline has its own clock, unaffected by the main clock.
 
@@ -66,11 +67,11 @@
 6. Between questions, both main clocks are paused. Master taps **Next question** to continue.
 7. Master may tap ❌ to end a question manually. ❌ is also used to submit the single SOS answer; it is not required for ordinary wrong guesses.
 
-**Deadlines:** countdowns use absolute deadlines derived from Firebase server time (`.info/serverTimeOffset`). Expiry wins ties. For the master's ✅ tap only, allow a 0.5 s reaction grace after a question/lifeline deadline; the answer is accepted only if its server-time estimate is strictly before `deadline + 500 ms`. At or after that boundary, expiry wins. The main clock reaching zero ends the round immediately and does not receive this grace.
+**Deadlines:** countdowns use absolute deadlines derived from Firebase server time (`.info/serverTimeOffset`). Expiry wins ties. For the master's ✅ tap only, allow a 0.5 s reaction grace after a question/lifeline deadline; the answer is accepted only if its server-time estimate is strictly before `deadline + 500 ms`. At or after that boundary, expiry wins. For timeout resolution, compare this grace-adjusted boundary with the main deadline; the main clock wins ties and has no grace. On reconnect, resolve the earliest expired deadline at its original time, not at the reconnect time.
 
 **Round end:**
 - As soon as either team's main clock reaches 0, the round ends immediately. The other team gets **remaining whole seconds × $100**. Fractional seconds are floored.
-- If the question bank for the round runs out first, the master taps **End round**. No time bonus is awarded to either team. The master can override this.
+- If the question bank for the round runs out first, the round ends automatically without a time bonus.
 
 ## 6. Round 4 — Buzzer Round (Best of 5)
 
@@ -111,7 +112,8 @@
 1. Master starts the Final → **10 s preview** (answers already accepted; Jackpot does not drain).
 2. Countdown starts → displayed Jackpot **drains linearly to $0** over the countdown.
 3. All 6 correct before preview ends → award the full Jackpot plus the 10% guarantee.
-4. Otherwise, when the countdown ends, the finalist wins the remaining amount plus the 10% guarantee. Amounts are rounded to the nearest dollar.
+4. All 6 correct during the countdown → the drain stops and the finalist wins the remaining amount plus the 10% guarantee.
+5. Time runs out before all 6 are correct → Final prize $0, plus the 10% guarantee. Amounts are rounded to the nearest dollar.
 
 ## 8. Master Controls (minimum)
 
@@ -120,7 +122,7 @@
 - Lifelines: start lifeline clock; in R4, select a lifeline on behalf of the buzzing team.
 - Clocks: pause/resume (emergency).
 - Round: End round (override), advance to the next round.
-- **Undo last money change** (including its points and lifeline effects), only before **Next**; time is not restored.
+- **Undo last money change** (including its points and lifeline effects), only before **Next**; time is not restored and the question does not reopen.
 - Manual money adjustment ±.
 
 ## 9. Game Page Display (minimum)
