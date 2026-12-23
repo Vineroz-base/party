@@ -1,6 +1,6 @@
 # Something's Missing question content
 
-The browser loads `questions/questions.json` and the referenced image files from the static site. Answer secrecy is out of scope; do not put private content in the repository.
+The browser loads `questions/questions.json` and the referenced image files from the static site. The bank includes 20 editable placeholders each for R1, R2, and R3; replace their answers, three choices, and image files with prepared content. R4 and Final content are outside the current milestone. Answer secrecy is out of scope; do not put private content in the repository.
 
 ## JSON format
 
@@ -34,7 +34,7 @@ The game page uses `rounds` to look up questions. Round 4 and Final content are 
 
 ## Image naming and preparation
 
-Use `questions/images/r{round}-q{two-digit-number}.jpg` (or `.png` / `.webp` if needed). Keep the filename stem identical to the question ID, for example `r1-q01` in JSON should point to `questions/images/r1-q01.jpg`. Use landscape 16:9 images for the big screen and avoid baking the answer into the visible picture. The committed `*-placeholder.svg` files demonstrate the expected location and can be replaced by real files; update each JSON `image` path when changing the extension.
+Use `questions/images/r{round}-q{two-digit-number}.jpg` (or `.png` / `.webp` if needed). Keep the filename stem identical to the question ID, for example `r1-q01` in JSON should point to `questions/images/r1-q01.jpg`. Use landscape 16:9 images for the big screen and avoid baking the answer into the visible picture. The committed `{id}-placeholder.svg` files demonstrate the expected location and are labelled for editing; replace each with its real image and update that question's JSON `image` path when changing the extension.
 
 ## RTDB location and permissions
 

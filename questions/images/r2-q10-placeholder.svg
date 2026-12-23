@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+  <rect width="1280" height="720" fill="#111827"/>
+  <rect x="48" y="48" width="1184" height="624" rx="36" fill="#1f2937" stroke="#facc15" stroke-width="8"/>
+  <text x="640" y="260" fill="#facc15" font-family="Arial,sans-serif" font-size="64" font-weight="700" text-anchor="middle">ROUND 2 ? QUESTION 10</text>
+  <text x="640" y="370" fill="#f9fafb" font-family="Arial,sans-serif" font-size="48" text-anchor="middle">Replace with your question image</text>
+  <text x="640" y="470" fill="#d1d5db" font-family="Arial,sans-serif" font-size="30" text-anchor="middle">r2-q10</text>
+</svg>
