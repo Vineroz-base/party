@@ -151,6 +151,7 @@ function finishFinal(state, now, solved) {
   f.payout = payout;
   f.completedAt = now;
   state.stage = "finalComplete";
+  state.revealed = true;
 }
 
 function applyR4At(state, command, now, questions) {
@@ -314,6 +315,7 @@ function finishQuestion(state, correct, now) {
 
 function finishRound(state, reason) {
   const beforeBonus = snapshotUndo(state);
+  if (state.stage === "question" && state.currentQuestion) state.revealed = true;
   state.mainDeadline = null;
   state.questionDeadline = null;
   state.lifeline = null;
@@ -511,6 +513,7 @@ function applyAt(state, command, now, questions) {
     }
     case "reveal":
       if (!state.currentQuestion || state.revealed) return state;
+      if ((state.round === 4 && state.stage === "question") || state.round === 5) return state;
       state.revealed = true;
       return state;
     case "claimEngine":

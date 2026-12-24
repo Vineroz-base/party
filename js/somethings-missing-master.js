@@ -52,7 +52,8 @@ function updateButtons() {
   $("startSteal").disabled = !unlocked || gameState?.stage !== "question" || gameState?.paused || gameState?.r4?.phase !== "stealPending";
   controls.correctAnswer.disabled = !unlocked || !canJudge;
   controls.wrongAnswer.disabled = !unlocked || !canJudge;
-  controls.revealAnswer.disabled = !unlocked || !gameState?.currentQuestion || gameState.revealed;
+  controls.revealAnswer.disabled = !unlocked || !gameState?.currentQuestion || gameState.revealed
+    || (gameState.round === 4 && gameState.stage === "question") || gameState.round === 5;
   controls.nextQuestion.disabled = !unlocked || gameState?.stage !== "resolved";
   controls.undoAnswer.disabled = !unlocked || !gameState?.lastUndo || gameState?.stage === "question";
   controls.pauseClocks.disabled = !unlocked || gameState?.stage !== "question" || gameState?.paused;

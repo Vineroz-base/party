@@ -145,6 +145,7 @@ test("clock expiry ends the round and awards the other team's floored time bonus
   const state = startQuestion(ready, 0);
   const expired = advanceTime(state, 60_000);
   assert.equal(expired.stage, "roundComplete");
+  assert.equal(expired.revealed, true);
   assert.equal(expired.roundBonus, 6_000);
   assert.equal(expired.teams.B.money, 6_000);
 });
@@ -536,6 +537,21 @@ test("one lifeline per question applies across R4 answer and steal", () => {
   assert.equal(state.questionDeadline, 9_000);
 });
 
+test("R4 reveal is blocked until correct or steal has ended", () => {
+  let state = buzzR4(startR4(r4Ready(), 0, "q1"), "A", 1_000);
+  state = m3Command(state, "reveal", 1_100);
+  assert.equal(state.revealed, false);
+  state = m3Command(state, "judgeWrong", 2_000);
+  assert.equal(state.r4.phase, "stealPending");
+  assert.equal(state.revealed, false);
+  state = m3Command(state, "reveal", 3_000);
+  assert.equal(state.revealed, false);
+  state = m3Command(state, "startSteal", 4_000);
+  assert.equal(state.revealed, false);
+  state = advanceTime(state, 9_500);
+  assert.equal(state.revealed, true);
+});
+
 test("steal lifeline failure resolves without offering another steal", () => {
   let state = buzzR4(startR4(r4Ready(), 0, "q1"), "A", 1_000);
   state = m3Command(state, "judgeWrong", 2_000);
@@ -618,6 +634,7 @@ test("Final preview and countdown award correct payout, and expiry wins a tie", 
   let preview = state;
   for (let index = 0; index < 6; index++) preview = m3Command(preview, "solveFinalItem", 5_000, { index });
   assert.equal(preview.final.payout.total, jackpot + Math.round(jackpot * .1));
+  assert.equal(preview.revealed, true);
   let countdown = advanceTime(state, 41_002);
   assert.equal(countdown.stage, "finalCountdown");
   assert.equal(finalRemaining(countdown.final, 41_002), Math.round(jackpot / 2));
@@ -625,6 +642,7 @@ test("Final preview and countdown award correct payout, and expiry wins a tie", 
   assert.equal(countdown.final.payout.finalPrize, Math.round(jackpot / 2));
   const expired = m3Command(state, "solveFinalItem", state.final.deadline, { index: 0 });
   assert.equal(expired.stage, "finalComplete");
+  assert.equal(expired.revealed, true);
   assert.equal(expired.final.payout.finalPrize, 0);
   assert.equal(expired.final.payout.guarantee, Math.round(jackpot * .1));
 });

@@ -1,4 +1,5 @@
 import { advanceTime, createInitialState, displaySeconds, applyBuzz, applyCommand, applyPlayerCommand, commandMatchesGame, finalRemaining, hasChoices } from "./somethings-missing-engine.mjs";
+import { cardParts, imagePathsForRound, questionImagePath, revealAllowed } from "./somethings-missing-content.mjs";
 import {
   authReady,
   announceEngineCandidate,
@@ -26,6 +27,7 @@ const elements = {
   questionClock: $("questionClock"),
   questionNumber: $("questionNumber"),
   questionImage: $("questionImage"),
+  questionText: $("questionText"),
   emptyQuestion: $("emptyQuestion"),
   answerReveal: $("answerReveal"),
   choicePanel: $("choicePanel"),
@@ -51,9 +53,20 @@ let preloadedImages = [];
 function preloadImages(round) {
   if (round === preloadedRound) return;
   preloadedRound = round;
-  const items = round === 5 ? [] : questions[String(round)] || [];
-  preloadedImages = [...items.map(item => item.image), questions.final?.image]
-    .filter(Boolean).map(src => { const image = new Image(); image.src = src; return image; });
+  preloadedImages = imagePathsForRound(questions, round).map(src => { const image = new Image(); image.src = src; return image; });
+}
+
+function fitCard(card) {
+  const frame = card.parentElement;
+  let low = 1;
+  let high = Math.min(256, frame.clientHeight);
+  while (low < high) {
+    const size = Math.ceil((low + high) / 2);
+    card.style.fontSize = `${size}px`;
+    if (card.scrollHeight <= frame.clientHeight && card.scrollWidth <= frame.clientWidth) low = size;
+    else high = size - 1;
+  }
+  card.style.fontSize = `${low}px`;
 }
 
 function showError(error) {
@@ -134,12 +147,33 @@ function render() {
   }
 
   if (state.currentQuestion && !(isFinal && state.stage === "finalReady")) {
-    elements.questionImage.src = state.currentQuestion.image;
+    const question = state.currentQuestion;
+    const revealed = revealAllowed(state);
+    const textCard = question.type === "text";
+    const imageSrc = questionImagePath(question, revealed);
+    if (imageSrc) elements.questionImage.src = imageSrc;
+    else elements.questionImage.removeAttribute("src");
     elements.questionImage.alt = `Question ${state.currentQuestion.id}`;
-    elements.questionImage.classList.remove("hidden");
+    elements.questionImage.classList.toggle("hidden", !imageSrc);
+    elements.questionText.classList.toggle("hidden", !textCard);
+    if (textCard) {
+      const parts = cardParts(question, revealed, isFinal);
+      const frame = elements.questionText.parentElement;
+      const fitKey = JSON.stringify([parts, frame.clientWidth, frame.clientHeight]);
+      if (elements.questionText.dataset.fitKey !== fitKey) {
+        elements.questionText.replaceChildren(...parts.map(part => {
+          const node = document.createElement(part.answer ? "mark" : "span");
+          node.textContent = part.text;
+          return node;
+        }));
+        fitCard(elements.questionText);
+        elements.questionText.dataset.fitKey = fitKey;
+      }
+    }
     elements.emptyQuestion.classList.add("hidden");
-    elements.answerReveal.textContent = state.revealed ? `ANSWER: ${state.currentQuestion.answer || ""}` : "";
-    elements.answerReveal.classList.toggle("hidden", !state.revealed);
+    const answer = isFinal ? (question.items || []).join(" · ") : question.answer || "";
+    elements.answerReveal.textContent = revealed ? `ANSWER: ${answer}` : "";
+    elements.answerReveal.classList.toggle("hidden", !revealed);
     elements.choicePanel.replaceChildren();
     if (state.lifeline?.type === "M" && hasChoices(state.currentQuestion)) {
       state.currentQuestion.choices.forEach((choice, index) => {
@@ -154,6 +188,9 @@ function render() {
   } else {
     elements.questionImage.removeAttribute("src");
     elements.questionImage.classList.add("hidden");
+    elements.questionText.classList.add("hidden");
+    elements.questionText.replaceChildren();
+    delete elements.questionText.dataset.fitKey;
     elements.emptyQuestion.classList.remove("hidden");
     elements.answerReveal.classList.add("hidden");
     elements.choicePanel.replaceChildren();

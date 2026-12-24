@@ -39,12 +39,26 @@ The top level has `schemaVersion: 1`, a `rounds` object keyed by `"1"` through `
 
 - `id`: unique stable identifier, formatted `r{round}-q{two-digit-number}`.
 - `image`: repository-relative path to the question image.
+- `type`: `image` (the default when omitted) or `text`. Text questions use `text` instead of `image`; write each blank as `＿＿` (two full-width underscores). All blanks show the answer highlighted when revealed.
+- `revealImage`: optional repository-relative path displayed on reveal. If omitted, the question image remains; text cards remain visible, with a reveal image behind them if supplied.
 - `answer`: short answer shown on the master page and on the game page only after reveal.
 - `choices`: array of three strings for a Multiple Choice lifeline; use an empty array when no choices are prepared.
 - The correct choice is the entry matching `answer` (ignoring case and surrounding spaces). If the choice text differs from the answer, add `correctChoice: 0`, `1`, or `2` for the first, second, or third option. The master page warns if no correct option can be determined.
 - Keep each round array in the order questions should be played.
 
-R4 uses the same question fields as R1–R3. Add as many R4 questions as desired for sudden death; if they run out, the master chooses the winner. The Final `items` array must contain exactly six nonempty answer strings in the intended button order; the game displays each only after the master marks it solved.
+R4 uses the same question fields as R1–R3. Its answer and reveal image remain hidden after the first failure until the steal ends. Add as many R4 questions as desired for sudden death; if they run out, the master chooses the winner. The Final `items` array must contain exactly six nonempty answer strings in the intended button order; the game displays each only after the master marks it solved. At the end, the Final reveal image and all answers appear. A text Final must contain six `＿＿` blanks, filled in item order.
+
+## Import from Excel or CSV
+
+Start with `questions/questions-template.csv`. Columns, in order: `id,round,type,image,revealImage,text,answer,choiceA,choiceB,choiceC,correctChoice`. Save from Excel as **CSV UTF-8**; direct `.xlsx` import is not supported. UTF-8 BOM, quoted commas, line breaks and Chinese text are supported. Run from the repository root with Python 3.9+:
+
+```powershell
+python scripts\import-somethings-missing.py path\to\questions.csv
+```
+
+The importer replaces `questions/questions.json` only after validation. To preview elsewhere, add `--output path\to\preview.json`. Paths in `image` and `revealImage` are relative to the repository root, use `/`, and must already exist. Give each R1–R4 question a unique ID and a round of `1`–`4`. An omitted type means `image`. Image rows need an image and no text; text rows need text containing `＿＿` and no image. A question may have no choices; otherwise give three distinct choices and set `correctChoice` to `A`, `B` or `C`.
+
+For the Final, supply **six rows**, one item answer per row in button order, each with `round` set to `final`, the same ID and identical `type`, `image`, `revealImage`, and `text`. Leave all choice columns empty. This six-row group represents one Final question; its ID must differ from all other questions. A text Final needs exactly six blanks. No output is written if validation fails.
 
 ## Image naming and preparation
 

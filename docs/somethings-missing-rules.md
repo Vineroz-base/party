@@ -1,4 +1,4 @@
-# Something's Missing — Party Edition: Game Rules Spec (v3.4)
+# Something's Missing — Party Edition: Game Rules Spec (v3.5)
 
 > Source of truth for the game engine. Based on TVB's 《弊傢伙！有嘢唔見咗！》, adapted for a party.
 > Items marked are engine defaults not yet confirmed by Freeman.
@@ -86,6 +86,8 @@
 5. Steal ✅ → 1 point to stealer. Steal ❌ (including a failed lifeline) → nobody scores.
 6. Master taps **Next question** to immediately arm the next question.
 
+The answer, filled text and reveal image stay hidden after the first failed answer and throughout the pending and active steal. They appear only after a correct answer or when the steal ends.
+
 **R4 result:**
 - **Leader amount** = the money of the team that led after R3.
 - R4 winner **receives the leader amount** in addition to its own money. If the R3 leader also wins R4, its money doubles.
@@ -135,6 +137,7 @@
 - Reserve side-panel space for the R4 scoreboard (0–3) and centre space for the Final's six item slots (M3).
 - R4: scoreboard and buzz-winner highlight.
 - Final: six slots ticking off, live draining Jackpot, countdown.
+- Questions may be images or centred text cards with `＿＿` blanks. On reveal, blanks are filled and highlighted. An optional reveal image is displayed at reveal; otherwise an image question keeps its original image. Final content is revealed when the Final ends.
 
 ## 10. Content & Implementation Scope
 
