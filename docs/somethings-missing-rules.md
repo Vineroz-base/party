@@ -1,4 +1,4 @@
-# Something's Missing — Party Edition: Game Rules Spec (v3.3)
+# Something's Missing — Party Edition: Game Rules Spec (v3.4)
 
 > Source of truth for the game engine. Based on TVB's 《弊傢伙！有嘢唔見咗！》, adapted for a party.
 > Items marked are engine defaults not yet confirmed by Freeman.
@@ -33,8 +33,7 @@
 ## 4. Lifelines ("SIM")
 
 - Each team owns **S, I, M — each usable once per game**.
-- **At most one lifeline per team per round.** Unused lifelines carry over to later rounds (including R4).
-- The per-round usage flag resets at the start of the next round, not between questions.
+- Any unused lifeline may be used in any round, with **at most one lifeline per question** across both teams.
 - **Not available in the Final.**
 - Using a lifeline **stops the main clock and the 10 s question timer**; the lifeline has its own clock, unaffected by the main clock.
 
@@ -65,7 +64,7 @@
 3. Master taps ✅ → prize added, answer revealed, turn passes to the other team.
 4. If the 10 s timer expires → wrong answer, no prize, answer revealed, turn passes.
 5. Player may select a lifeline on their phone during their turn (see §4). Selecting S or I pauses both clocks; the master starts the 30 s countdown with **Start lifeline clock**. M pauses both clocks but has no countdown.
-6. Between questions, both main clocks are paused. Master taps **Next question** to continue.
+6. Between questions, both main clocks are paused. Master taps **Next question** to immediately start the next image and clocks.
 7. Master may tap ❌ to end a question manually. ❌ is also used to submit the single SOS answer; it is not required for ordinary wrong guesses.
 
 **Deadlines:** countdowns use absolute deadlines derived from Firebase server time (`.info/serverTimeOffset`). Expiry wins ties. For the master's ✅ tap only, allow a 0.5 s reaction grace after a question/lifeline deadline; the answer is accepted only if its server-time estimate is strictly before `deadline + 500 ms`. At or after that boundary, expiry wins. For timeout resolution, compare this grace-adjusted boundary with the main deadline; the main clock wins ties and has no grace. On reconnect, resolve the earliest expired deadline at its original time, not at the reconnect time.
@@ -83,9 +82,9 @@
 1. Master taps **Start question** → image shown; buzzers armed.
 2. First committed write to the RTDB buzz node wins; both buzzers lock.
 3. The buzzing team has **5 s from the buzz** to answer **or** use a lifeline (master selects a lifeline on the master page; the lifeline clock replaces the 5 s).
-4. ✅ → 1 point. ❌ (or timeout) → other team gets a **5 s steal immediately after the wrong answer** (same lifeline option, if available and unused this round).
+4. ✅ → 1 point. ❌ (or timeout) → the master taps **Start steal** when ready; the other team's 5 s then begins. The stealing team may use a lifeline only if none was used on this question.
 5. Steal ✅ → 1 point to stealer. Steal ❌ (including a failed lifeline) → nobody scores.
-6. Master taps **Next question**.
+6. Master taps **Next question** to immediately arm the next question.
 
 **R4 result:**
 - **Leader amount** = the money of the team that led after R3.
@@ -125,6 +124,9 @@
 - Round: End round (override), advance to the next round.
 - **Undo last money change** (including its points and lifeline effects), only before **Next**; time is not restored and the question does not reopen.
 - Manual money adjustment ±.
+- **New game** requires the PIN and confirmation; it resets progress, money, scores and lifelines while retaining team settings, PIN and connected player slots.
+- Repeated identical commands within one second are ignored; distinct item buttons remain usable.
+- The master sees the current answer, choices with the correct option marked, and the next answer. Game and player pages do not display answers before reveal.
 
 ## 9. Game Page Display (minimum)
 
@@ -139,6 +141,7 @@
 - Questions ship in the repository as static JSON plus images; answer secrecy is out of scope.
 - New RTDB rules must be scoped only to this game's node and must not alter rules for other games.
 - Every page refresh recovers its view from RTDB. Phones write only commands; the game-page engine applies validated commands to authoritative state.
+- The game preloads the current round's images and the Final image; master and player pages request a screen wake lock where supported.
 - No animations or sound. Use a plain, readable, high-contrast projector UI. Keep page colors, fonts, sizes, and spacing in CSS variables so later redesign is CSS-only.
 - Engine logic has unit tests for scoring, clocks, lifelines, R4 transfer, and Final drain using a fake clock. Other behavior is tested manually.
 - Edge cases such as multiple tabs, lost tokens, and near-simultaneous buzzes are handled by releasing the slot and rescanning; no extra coordination machinery is required.

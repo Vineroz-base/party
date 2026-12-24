@@ -45,6 +45,16 @@ let unsubscribeCommands = null;
 let unsubscribePlayerCommands = null;
 let unsubscribeBuzz = null;
 const qrCodes = { A: null, B: null };
+let preloadedRound = null;
+let preloadedImages = [];
+
+function preloadImages(round) {
+  if (round === preloadedRound) return;
+  preloadedRound = round;
+  const items = round === 5 ? [] : questions[String(round)] || [];
+  preloadedImages = [...items.map(item => item.image), questions.final?.image]
+    .filter(Boolean).map(src => { const image = new Image(); image.src = src; return image; });
+}
 
 function showError(error) {
   console.error("Something's Missing engine error:", error);
@@ -128,7 +138,7 @@ function render() {
     elements.questionImage.alt = `Question ${state.currentQuestion.id}`;
     elements.questionImage.classList.remove("hidden");
     elements.emptyQuestion.classList.add("hidden");
-    elements.answerReveal.textContent = `ANSWER: ${state.currentQuestion.answer || ""}`;
+    elements.answerReveal.textContent = state.revealed ? `ANSWER: ${state.currentQuestion.answer || ""}` : "";
     elements.answerReveal.classList.toggle("hidden", !state.revealed);
     elements.choicePanel.replaceChildren();
     if (state.lifeline?.type === "M" && hasChoices(state.currentQuestion)) {
@@ -171,6 +181,7 @@ function render() {
   }[state.stage] || "");
   if (state.round === 4 && state.stage === "question") {
     elements.questionStatus.textContent = state.r4?.phase === "armed" ? "First buzz wins."
+      : state.r4?.phase === "stealPending" ? `Waiting for master to start ${state.teams[state.activeTeam].name}'s steal.`
       : state.r4?.phase === "steal" ? `${state.teams[state.activeTeam].name} has the steal.`
         : `${state.teams[state.activeTeam].name} buzzed first.`;
   } else if (isFinal) {
@@ -240,7 +251,7 @@ async function processCommand(snapshot) {
     const buzz = await readBuzz(state.r4.questionKey);
     if (buzz) state = applyBuzz(state, buzz, Math.max(serverNow(), buzz.buzzedAt));
   }
-  const next = applyCommand(state, { ...command, commandId: key, ...(command.type === "startQuestion" ? { questionKey: key } : {}) }, serverNow(), questions);
+  const next = applyCommand(state, { ...command, commandId: key, ...(["startQuestion", "nextQuestion"].includes(command.type) ? { questionKey: key } : {}) }, serverNow(), questions);
   next.lastCommandKey = key;
   next.updatedAt = serverNow();
   await writeState(next);
@@ -317,6 +328,7 @@ async function start() {
     else if (state.engineUid !== currentAuthUid()) await announceEngineCandidate(currentAuthUid());
     subscribeToState(snapshot => {
       currentState = snapshot.val();
+      if (currentState) preloadImages(currentState.round);
       elements.connection.textContent = currentState?.engineUid === currentAuthUid()
         ? "Connected · engine running"
         : "Waiting for master to claim this game screen";

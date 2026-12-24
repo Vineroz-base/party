@@ -20,7 +20,6 @@ Live data is isolated under `/somethingsMissing`; it does not share paths with T
         money: number
         points: number
         lifelines: { S: boolean, I: boolean, M: boolean }
-        lifelinesUsedThisRound: boolean
     mainRemainingMs: { A: number, B: number }
     mainDeadline: number | null
     questionDeadline: number | null
@@ -34,6 +33,7 @@ Live data is isolated under `/somethingsMissing`; it does not share paths with T
     paused: boolean
     pauseRemaining: { mainMs, questionMs, lifelineMs } | null
     currentQuestion: { id, image, answer, choices } | null
+    questionLifelineUsed: boolean
     revealed: boolean
     roundBonus: number
     roundEndReason: string | null
@@ -79,9 +79,9 @@ Live data is isolated under `/somethingsMissing`; it does not share paths with T
 
 The engine additionally stores question undo snapshots and question counts in `state`; they follow the same schema version. `mainDeadline`, `questionDeadline`, and non-null `lifeline.deadline` are absolute milliseconds on the Firebase server-time estimate. Pages display remaining time locally using `.info/serverTimeOffset`; they do not write countdown ticks.
 
-Master command types include `setup`, `restartGame`, `startQuestion`, `judgeCorrect`, `judgeWrong`, `useLifeline`, `nextQuestion`, `endRound`, `nextRound`, `pause`, `resume`, `adjustMoney`, `undo`, `reveal`, `claimEngine`, `releasePlayerSlot`, `pickR4Winner`, `startFinal`, and `solveFinalItem`. The game-page engine validates the current stage, PIN hash, deadlines, lifeline availability, and command-specific values before updating `/state`. The master phone writes only under `/commands/master`; it never writes `/state`.
+Master command types include `setup`, `newGame`, `startQuestion`, `judgeCorrect`, `judgeWrong`, `startSteal`, `useLifeline`, `nextQuestion`, `endRound`, `nextRound`, `pause`, `resume`, `adjustMoney`, `undo`, `reveal`, `claimEngine`, `releasePlayerSlot`, `pickR4Winner`, `startFinal`, and `solveFinalItem`. The game-page engine validates the current stage, PIN hash, deadlines, lifeline availability, and command-specific values before updating `/state`. The master phone writes only under `/commands/master`; it never writes `/state`.
 
-The master can confirm **Restart game** after entering the current PIN. This clears scores, progress, team setup and PIN, releases both slots, and keeps the current engine UID. Enter a new PIN and save setup to start again. Each restart uses its unique command key as `gameId` and increments both QR epochs; commands from previous games and old QR codes are rejected, even if the same PIN is reused. Old buzz records remain inert under their unique question keys. Existing games without `gameId` are treated as `legacy` until restarted; refresh all pages after updating the site.
+The master can confirm **New game** after entering the current PIN. This clears scores, progress and lifelines while retaining team names, starting team, PIN, engine UID, slots and QR epochs. Each new game uses its unique command key as `gameId`; commands from previous games are rejected and old buzz records remain inert under their unique question keys. Existing games without `gameId` are treated as `legacy` until reset; refresh all pages after updating the site.
 
 Player pages write only under `/commands/players/{their anonymous UID}`. The engine validates the UID, team, device-token hash, QR epoch, current turn, and lifeline availability. A slot release clears its claim and increments that team's epoch, making old QR codes unusable; the player must scan the newly displayed QR code. The player token is random and stored locally; only its SHA-256 hash is in RTDB state.
 

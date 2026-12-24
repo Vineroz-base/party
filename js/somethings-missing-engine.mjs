@@ -31,8 +31,8 @@ export function createInitialState(questions = [], engineUid = null) {
     startingTeam: "A",
     activeTeam: "A",
     teams: {
-      A: { name: "Team A", money: 0, points: 0, lifelines: { S: true, I: true, M: true }, lifelinesUsedThisRound: false },
-      B: { name: "Team B", money: 0, points: 0, lifelines: { S: true, I: true, M: true }, lifelinesUsedThisRound: false }
+      A: { name: "Team A", money: 0, points: 0, lifelines: { S: true, I: true, M: true } },
+      B: { name: "Team B", money: 0, points: 0, lifelines: { S: true, I: true, M: true } }
     },
     mainRemainingMs: { A: ROUND_RULES[1].clockMs, B: ROUND_RULES[1].clockMs },
     mainDeadline: null,
@@ -44,6 +44,7 @@ export function createInitialState(questions = [], engineUid = null) {
     paused: false,
     pauseRemaining: null,
     currentQuestion: null,
+    questionLifelineUsed: false,
     questionUndoBase: null,
     revealed: false,
     lastUndo: null,
@@ -71,11 +72,10 @@ export function canAcceptMasterCorrect(deadline, requestedAt) {
 }
 
 export function consumeLifeline(teamState, lifeline) {
-  if (!LIFELINE_RULES[lifeline] || !teamState.lifelines[lifeline] || teamState.lifelinesUsedThisRound) {
+  if (!LIFELINE_RULES[lifeline] || !teamState.lifelines[lifeline]) {
     return false;
   }
   teamState.lifelines[lifeline] = false;
-  teamState.lifelinesUsedThisRound = true;
   return true;
 }
 
@@ -129,9 +129,8 @@ function finishR4Answer(state, correct, at) {
   state.pauseRemaining = null;
   if (!correct && state.r4.phase === "answer") {
     state.activeTeam = otherTeam(state.activeTeam);
-    state.r4.phase = "steal";
-    state.r4.answerStartedAt = at;
-    state.questionDeadline = at + 5_000;
+    state.r4.phase = "stealPending";
+    state.r4.answerStartedAt = null;
     return;
   }
   if (correct) state.teams[state.activeTeam].points += 1;
@@ -166,6 +165,7 @@ function applyR4At(state, command, now, questions) {
       if (typeof command.questionKey !== "string" || !command.questionKey) return true;
       state.currentQuestion = clone(question);
       state.questionUndoBase = snapshotUndo(state);
+      state.questionLifelineUsed = false;
       state.r4.questionKey = command.questionKey;
       state.r4.phase = "armed";
       state.stage = "question";
@@ -188,15 +188,22 @@ function applyR4At(state, command, now, questions) {
       return true;
     }
     case "useLifeline": {
-      if (state.stage !== "question" || state.paused || state.lifeline
+      if (state.stage !== "question" || state.paused || state.lifeline || state.questionLifelineUsed
         || !["answer", "steal"].includes(state.r4.phase)
         || state.questionDeadline == null || now < state.r4.answerStartedAt || now >= state.questionDeadline) return true;
       if (!LIFELINE_RULES[command.lifeline] || (command.lifeline === "M" && !hasChoices(state.currentQuestion))) return true;
       if (!consumeLifeline(state.teams[state.activeTeam], command.lifeline)) return true;
+      state.questionLifelineUsed = true;
       state.questionDeadline = null;
       state.lifeline = { type: command.lifeline, deadline: null };
       return true;
     }
+    case "startSteal":
+      if (state.stage !== "question" || state.paused || state.r4.phase !== "stealPending") return true;
+      state.r4.phase = "steal";
+      state.r4.answerStartedAt = now;
+      state.questionDeadline = now + 5_000;
+      return true;
     case "nextQuestion":
       if (state.stage !== "resolved") return true;
       state.questionIndex += 1;
@@ -207,6 +214,7 @@ function applyR4At(state, command, now, questions) {
       state.r4.phase = null;
       state.r4.questionKey = null;
       state.stage = (questions["4"] || [])[state.questionIndex] ? "ready" : "r4PickWinner";
+      if (state.stage === "ready") applyR4At(state, { ...command, type: "startQuestion" }, now, questions);
       return true;
     case "pickR4Winner":
       if (state.stage === "r4PickWinner" && ["A", "B"].includes(command.team)) completeR4(state, command.team);
@@ -326,14 +334,17 @@ function finishRound(state, reason) {
 }
 
 function applyAt(state, command, now, questions) {
-  if (command.type === "restartGame") {
+  if (command.type === "newGame") {
     if (!state.masterPinHash || typeof command.commandId !== "string" || !command.commandId) return state;
     const reset = createInitialState(questions, state.engineUid);
     reset.gameId = command.commandId;
-    reset.playerSlotEpoch = {
-      A: (state.playerSlotEpoch?.A || 0) + 1,
-      B: (state.playerSlotEpoch?.B || 0) + 1
-    };
+    reset.playerSlotEpoch = clone(state.playerSlotEpoch || { A: 0, B: 0 });
+    reset.playerSlots = clone(state.playerSlots || { A: null, B: null });
+    reset.masterPinHash = state.masterPinHash;
+    reset.teams.A.name = state.teams.A.name;
+    reset.teams.B.name = state.teams.B.name;
+    reset.startingTeam = state.startingTeam;
+    reset.activeTeam = state.startingTeam;
     return reset;
   }
   if (state.round === 4 && applyR4At(state, command, now, questions)) return state;
@@ -359,6 +370,7 @@ function applyAt(state, command, now, questions) {
       state.roundBonus = 0;
       state.lastUndo = null;
       state.questionUndoBase = snapshotUndo(state);
+      state.questionLifelineUsed = false;
       state.stage = "question";
       state.mainDeadline = now + state.mainRemainingMs[state.activeTeam];
       state.questionDeadline = now + 10_000;
@@ -381,11 +393,12 @@ function applyAt(state, command, now, questions) {
       return finishQuestion(state, false, now);
     }
     case "useLifeline": {
-      if (state.stage !== "question" || state.paused || state.lifeline || state.mainDeadline == null || now >= state.mainDeadline) return state;
+      if (state.stage !== "question" || state.paused || state.lifeline || state.questionLifelineUsed || state.mainDeadline == null || now >= state.mainDeadline) return state;
       if (!LIFELINE_RULES[command.lifeline]) return state;
       if (command.lifeline === "M" && !hasChoices(state.currentQuestion)) return state;
       const team = state.teams[state.activeTeam];
       if (!consumeLifeline(team, command.lifeline)) return state;
+      state.questionLifelineUsed = true;
       pauseMainClock(state, now);
       state.questionDeadline = null;
       state.lifeline = {
@@ -415,7 +428,7 @@ function applyAt(state, command, now, questions) {
       if (!(questions[String(state.round)] || [])[state.questionIndex]) {
         return finishRound(state, "questionsExhausted");
       }
-      return state;
+      return applyAt(state, { ...command, type: "startQuestion" }, now, questions);
     }
     case "endRound":
       if (state.stage === "ready" || state.stage === "question" || state.stage === "resolved") {
@@ -433,7 +446,6 @@ function applyAt(state, command, now, questions) {
         state.revealed = false;
         state.lastUndo = null;
         state.teams.A.points = state.teams.B.points = 0;
-        state.teams.A.lifelinesUsedThisRound = state.teams.B.lifelinesUsedThisRound = false;
         state.r4 = { phase: null, leaderAmount: Math.max(state.teams.A.money, state.teams.B.money), questionKey: null };
         return state;
       }
@@ -453,8 +465,6 @@ function applyAt(state, command, now, questions) {
       state.activeTeam = state.round === 2
         ? otherTeam(state.startingTeam)
         : state.startingTeam;
-      state.teams.A.lifelinesUsedThisRound = false;
-      state.teams.B.lifelinesUsedThisRound = false;
       return state;
     }
     case "pause": {
@@ -573,10 +583,19 @@ export function applyCommand(input, command, now, questions = {}) {
     state.lastCommandError = "Master PIN rejected.";
     return advanceTime(state, now);
   }
-  if (state.round === 4 && ["judgeCorrect", "judgeWrong", "useLifeline", "startLifelineClock"].includes(command.type)
+  if (state.round === 4 && ["judgeCorrect", "judgeWrong", "useLifeline", "startLifelineClock", "startSteal"].includes(command.type)
     && (state.stage !== "question" || command.questionKey !== state.r4?.questionKey || command.r4Phase !== state.r4?.phase)) {
     state.lastCommandAccepted = false;
     state.lastCommandError = "That answer attempt is no longer active.";
+    state.updatedAt = now;
+    return advanceTime(state, now);
+  }
+  const commandTime = command.requestedAt ?? now;
+  const signature = JSON.stringify([command.type, command.index ?? null, command.team ?? null, command.lifeline ?? null, command.amount ?? null]);
+  const recent = state.recentMasterCommands || [];
+  if (recent.some(entry => entry.signature === signature && commandTime >= entry.at && commandTime - entry.at < 1000)) {
+    state.lastCommandAccepted = false;
+    state.lastCommandError = "Repeated command ignored.";
     state.updatedAt = now;
     return advanceTime(state, now);
   }
@@ -584,6 +603,10 @@ export function applyCommand(input, command, now, questions = {}) {
   const updated = applyAt(state, command, command.requestedAt ?? now, questions);
   const applied = pinWasSet || (command.type === "setup" && state.stage === "ready")
     || JSON.stringify(updated) !== before;
+  if (applied) {
+    updated.recentMasterCommands = recent.filter(entry => commandTime >= entry.at && commandTime - entry.at < 1000);
+    updated.recentMasterCommands.push({ signature, at: commandTime });
+  }
   updated.lastCommandAccepted = applied;
   updated.lastCommandError = applied ? null : `Command "${command.type}" is not valid in the current game state.`;
   updated.updatedAt = now;

@@ -39,8 +39,9 @@ The top level has `schemaVersion: 1`, a `rounds` object keyed by `"1"` through `
 
 - `id`: unique stable identifier, formatted `r{round}-q{two-digit-number}`.
 - `image`: repository-relative path to the question image.
-- `answer`: short answer shown when the master reveals it.
+- `answer`: short answer shown on the master page and on the game page only after reveal.
 - `choices`: array of three strings for a Multiple Choice lifeline; use an empty array when no choices are prepared.
+- The correct choice is the entry matching `answer` (ignoring case and surrounding spaces). If the choice text differs from the answer, add `correctChoice: 0`, `1`, or `2` for the first, second, or third option. The master page warns if no correct option can be determined.
 - Keep each round array in the order questions should be played.
 
 R4 uses the same question fields as R1–R3. Add as many R4 questions as desired for sudden death; if they run out, the master chooses the winner. The Final `items` array must contain exactly six nonempty answer strings in the intended button order; the game displays each only after the master marks it solved.

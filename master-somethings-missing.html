@@ -33,8 +33,8 @@
       <p id="masterStatus" class="muted" aria-live="polite">Enter the PIN. First setup sets it for this game.</p>
       <button id="claimEngine" class="button secondary" disabled>Claim new game screen</button>
       <p id="engineCandidateStatus" class="muted">No new game screen waiting.</p>
-      <button id="restartGame" class="button danger" disabled>Restart game</button>
-      <p class="muted">Clears all scores, setup, PIN and player slots after confirmation.</p>
+      <button id="newGame" class="button danger" disabled>New game</button>
+      <p class="muted">Resets scores and progress after confirmation; PIN and player slots stay connected.</p>
     </section>
 
     <section id="r4WinnerControls" class="control-card hidden">
@@ -78,6 +78,7 @@
         <button id="startQuestion" class="button primary" disabled>Start question</button>
         <button id="correctAnswer" class="button success" disabled>✅ Correct</button>
         <button id="wrongAnswer" class="button danger" disabled>❌ End / wrong</button>
+        <button id="startSteal" class="button primary" disabled>Start steal</button>
         <button id="revealAnswer" class="button secondary" disabled>Reveal answer</button>
         <button id="nextQuestion" class="button secondary" disabled>Next question</button>
         <button id="undoAnswer" class="button secondary" disabled>Undo last money change</button>
@@ -119,6 +120,8 @@
       <h2>Live state</h2>
       <div class="master-summary">
         <p id="questionSummary">No question running</p>
+        <p id="currentChoices"></p>
+        <p id="nextAnswer"></p>
         <p id="teamSummary"></p>
         <p id="clockSummary"></p>
         <p id="lifelineSummary"></p>

@@ -1,5 +1,6 @@
 import { authReady, serverNow, submitMasterCommand, subscribeToEngineCandidate, subscribeToEngineClaimResult, subscribeToState } from "./somethings-missing-firebase.mjs";
 import { displaySeconds, finalRemaining, hasChoices } from "./somethings-missing-engine.mjs";
+import { enableWakeLock } from "./somethings-missing-wake-lock.mjs";
 
 const $ = id => document.getElementById(id);
 const pinInput = $("pinInput");
@@ -23,6 +24,7 @@ let currentPinHash = null;
 let busy = false;
 let pendingCommandKey = null;
 let candidateUid = null;
+let questionBank = {};
 
 async function hashPin(pin) {
   const bytes = new TextEncoder().encode(pin);
@@ -42,9 +44,12 @@ function authorized() {
 function updateButtons() {
   const unlocked = authorized() && !busy;
   saveSetup.disabled = busy || !gameState || !pinInput.value || (!!gameState.masterPinHash && !authorized());
-  $("restartGame").disabled = !unlocked;
+  $("newGame").disabled = !unlocked;
+  controls.startQuestion.classList.toggle("hidden", gameState?.stage !== "ready");
+  controls.nextQuestion.classList.toggle("hidden", gameState?.stage !== "resolved");
   controls.startQuestion.disabled = !unlocked || gameState?.stage !== "ready" || gameState?.round >= 5;
   const canJudge = gameState?.stage === "question" && (gameState.round !== 4 || ["answer", "steal"].includes(gameState.r4?.phase));
+  $("startSteal").disabled = !unlocked || gameState?.stage !== "question" || gameState?.paused || gameState?.r4?.phase !== "stealPending";
   controls.correctAnswer.disabled = !unlocked || !canJudge;
   controls.wrongAnswer.disabled = !unlocked || !canJudge;
   controls.revealAnswer.disabled = !unlocked || !gameState?.currentQuestion || gameState.revealed;
@@ -65,7 +70,7 @@ function updateButtons() {
     const team = gameState?.teams?.[gameState.activeTeam];
     button.disabled = !unlocked || gameState?.stage !== "question" || gameState?.paused || !!gameState?.lifeline
       || (gameState.round === 4 && !["answer", "steal"].includes(gameState.r4?.phase))
-      || !team?.lifelines?.[key] || !!team?.lifelinesUsedThisRound
+      || !team?.lifelines?.[key] || !!gameState?.questionLifelineUsed
       || (key === "M" && !hasChoices(gameState?.currentQuestion));
   });
   startLifelineClock.disabled = !unlocked || gameState?.stage !== "question" || gameState?.paused
@@ -99,6 +104,16 @@ function render() {
   $("questionSummary").textContent = gameState.currentQuestion
     ? `${gameState.currentQuestion.id}: ${gameState.currentQuestion.answer || (gameState.currentQuestion.items || []).join(", ")}${gameState.paused ? " · CLOCKS PAUSED" : ""}`
     : gameState.stage === "roundComplete" ? `Round ended (${gameState.roundEndReason}).` : "No question running";
+  const question = gameState.round <= 4 ? gameState.currentQuestion : null;
+  const correctChoice = Number.isInteger(question?.correctChoice) ? question.correctChoice
+    : question?.choices?.findIndex(choice => choice.trim().toLocaleLowerCase() === question.answer?.trim().toLocaleLowerCase());
+  $("currentChoices").textContent = hasChoices(question)
+    ? `Choices: ${question.choices.map((choice, index) => `${String.fromCharCode(65 + index)}. ${choice}${index === correctChoice ? " ✓" : ""}`).join(" · ")}${correctChoice < 0 || correctChoice > 2 ? " · Correct option not specified" : ""}`
+    : "";
+  const nextIndex = gameState.questionIndex + (gameState.currentQuestion ? 1 : 0);
+  const next = gameState.round <= 4 && !["roundComplete", "r4PickWinner"].includes(gameState.stage)
+    ? questionBank[String(gameState.round)]?.[nextIndex] : null;
+  $("nextAnswer").textContent = next ? `Next: ${next.id} — ${next.answer}` : "";
   const slots = gameState.playerSlots || {};
   const slotA = slots.A ? "claimed" : "empty";
   const slotB = slots.B ? "claimed" : "empty";
@@ -148,7 +163,7 @@ async function send(type, details = {}) {
   busy = true;
   updateButtons();
   try {
-    const r4Attempt = gameState?.round === 4 && ["judgeCorrect", "judgeWrong", "useLifeline", "startLifelineClock"].includes(type)
+    const r4Attempt = gameState?.round === 4 && ["judgeCorrect", "judgeWrong", "useLifeline", "startLifelineClock", "startSteal"].includes(type)
       ? { questionKey: gameState.r4?.questionKey, r4Phase: gameState.r4?.phase } : {};
     await submitMasterCommand({ type, ...details, ...r4Attempt, gameId: gameState.gameId || "legacy" }, currentPinHash, key => {
       pendingCommandKey = key;
@@ -211,12 +226,13 @@ $("subtractMoney").addEventListener("click", () => send("adjustMoney", {
   amount: -Math.abs(Number($("adjustAmount").value))
 }));
 $("claimEngine").addEventListener("click", () => send("claimEngine", { engineUid: candidateUid }));
-$("restartGame").addEventListener("click", () => {
+$("newGame").addEventListener("click", () => {
   if (!authorized() || busy) return;
-  if (window.confirm("Restart the entire game? Scores, setup, PIN and both player slots will be cleared.")) {
-    void send("restartGame");
+  if (window.confirm("Start a new game? Scores, rounds and lifelines will reset. The PIN and player slots will stay.")) {
+    void send("newGame");
   }
 });
+$("startSteal").addEventListener("click", () => send("startSteal"));
 $("releaseSlotA").addEventListener("click", () => send("releasePlayerSlot", { team: "A" }));
 $("releaseSlotB").addEventListener("click", () => send("releasePlayerSlot", { team: "B" }));
 $("pickWinnerA").addEventListener("click", () => send("pickR4Winner", { team: "A" }));
@@ -233,6 +249,10 @@ startLifelineClock.addEventListener("click", () => send("startLifelineClock"));
 
 async function start() {
   try {
+    enableWakeLock();
+    const response = await fetch("questions/questions.json");
+    if (!response.ok) throw new Error(`Could not load question bank (${response.status})`);
+    questionBank = (await response.json()).rounds;
     await authReady;
     subscribeToEngineCandidate(snapshot => {
       candidateUid = snapshot.val()?.uid || null;
@@ -247,18 +267,10 @@ async function start() {
       pendingCommandKey = null;
     }, error => setStatus(`Engine claim error: ${error.message}`, true));
     subscribeToState(snapshot => {
-      const previousGameId = gameState?.gameId || "legacy";
       gameState = snapshot.val();
       if (!gameState) {
         setStatus("Waiting for the game screen to initialize state.");
         return;
-      }
-      if ((gameState.gameId || "legacy") !== previousGameId) {
-        pinInput.value = "";
-        currentPinHash = null;
-        $("teamAInput").value = "Team A";
-        $("teamBInput").value = "Team B";
-        $("startingTeamInput").value = "A";
       }
       $("connectionStatus").textContent = "Connected";
       render();

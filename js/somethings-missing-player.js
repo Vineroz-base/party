@@ -1,5 +1,6 @@
 import { authReady, currentAuthUid, submitBuzz, submitPlayerCommand, subscribeToState } from "./somethings-missing-firebase.mjs";
 import { hasChoices } from "./somethings-missing-engine.mjs";
+import { enableWakeLock } from "./somethings-missing-wake-lock.mjs";
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(window.location.search);
@@ -144,7 +145,7 @@ function render() {
     && gameState.activeTeam === team && !gameState.lifeline;
   document.querySelectorAll("[data-lifeline]").forEach(button => {
     const key = button.dataset.lifeline;
-    button.disabled = !canChoose || !teamState?.lifelines?.[key] || !!teamState?.lifelinesUsedThisRound
+    button.disabled = !canChoose || !teamState?.lifelines?.[key] || !!gameState?.questionLifelineUsed
       || (key === "M" && !hasChoices(gameState?.currentQuestion));
   });
   $("playerPrompt").textContent = gameState?.activeTeam === team && gameState?.stage === "question"
@@ -184,6 +185,7 @@ document.querySelectorAll("[data-lifeline]").forEach(button => {
 });
 
 async function start() {
+  enableWakeLock();
   if (!validTeam) {
     render();
     return;
@@ -194,7 +196,13 @@ async function start() {
     connection.textContent = "Connected";
     subscribeToState(snapshot => {
       const previousKey = gameState?.r4?.questionKey;
+      const previousGameId = gameState ? gameState.gameId || "legacy" : null;
       gameState = snapshot.val();
+      if (previousGameId !== null && previousGameId !== (gameState?.gameId || "legacy")) {
+        pendingCommandKey = null;
+        completedMessage = null;
+        buzzMessage = "";
+      }
       if (previousKey !== gameState?.r4?.questionKey) buzzMessage = "";
       render();
       void claimSlot(gameState);

@@ -73,11 +73,9 @@ test("deadline expiry wins ties while a master correct tap gets less than 500ms 
   assert.equal(state.lastAnswerCorrect, false);
 });
 
-test("lifelines are consumed once per game and at most one per team per round", () => {
-  const team = { lifelines: { S: true, I: true, M: true }, lifelinesUsedThisRound: false };
+test("lifelines are consumed once per game", () => {
+  const team = { lifelines: { S: true, I: true, M: true } };
   assert.equal(consumeLifeline(team, "S"), true);
-  assert.equal(consumeLifeline(team, "I"), false);
-  team.lifelinesUsedThisRound = false;
   assert.equal(consumeLifeline(team, "I"), true);
   assert.equal(consumeLifeline(team, "S"), false);
 });
@@ -151,7 +149,7 @@ test("clock expiry ends the round and awards the other team's floored time bonus
   assert.equal(expired.teams.B.money, 6_000);
 });
 
-test("lifeline use persists across questions until the next round", () => {
+test("a team may use different lifelines on different questions in one round", () => {
   const bank = { ...questionBank, "1": Array.from({ length: 3 }, (_, i) => ({ id: `q${i}`, answer: "a" })) };
   let state = startQuestion(setupGame(0, bank), 0, bank);
   state = applyCommand(state, { type: "useLifeline", pinHash, lifeline: "S", requestedAt: 1_000 }, 1_000, bank);
@@ -159,18 +157,16 @@ test("lifeline use persists across questions until the next round", () => {
   state = applyCommand(state, { type: "judgeWrong", pinHash, requestedAt: 2_000 }, 2_000, bank);
   assert.equal(state.stage, "resolved");
   state = applyCommand(state, { type: "nextQuestion", pinHash, requestedAt: 3_000 }, 3_000, bank);
-  state = applyCommand(state, { type: "startQuestion", pinHash, requestedAt: 4_000 }, 4_000, bank);
+  assert.equal(state.stage, "question");
   state = applyCommand(state, { type: "judgeWrong", pinHash, requestedAt: 5_000 }, 5_000, bank);
   state = applyCommand(state, { type: "nextQuestion", pinHash, requestedAt: 6_000 }, 6_000, bank);
-  state = applyCommand(state, { type: "startQuestion", pinHash, requestedAt: 7_000 }, 7_000, bank);
   assert.equal(state.stage, "question");
   assert.equal(state.activeTeam, "A");
   state = applyCommand(state, { type: "useLifeline", pinHash, lifeline: "I", requestedAt: 8_000 }, 8_000, bank);
-  assert.equal(state.lastCommandAccepted, false);
-  assert.equal(state.teams.A.lifelines.I, true);
+  assert.equal(state.lastCommandAccepted, true);
+  assert.equal(state.teams.A.lifelines.I, false);
   state = applyCommand(state, { type: "endRound", pinHash, requestedAt: 9_000 }, 9_000, bank);
   state = applyCommand(state, { type: "nextRound", pinHash, requestedAt: 10_000 }, 10_000, bank);
-  assert.equal(state.teams.A.lifelinesUsedThisRound, false);
   assert.equal(state.teams.A.lifelines.S, false);
 });
 
@@ -397,7 +393,7 @@ test("Final content does not introduce undefined round counts into fresh Firebas
   assert.deepEqual(state.questionCountByRound, { "1": 1, "2": 1, "3": 1, "4": 6 });
 });
 
-test("restart resets R1, R4 and Final while preserving engine and invalidating both slots", () => {
+test("new game resets R1, R4 and Final while preserving engine, PIN and slots", () => {
   for (const round of [1, 4, 5]) {
     let state = setupGame(0, m3Bank);
     state.engineUid = "engine";
@@ -410,22 +406,22 @@ test("restart resets R1, R4 and Final while preserving engine and invalidating b
     state.teams.A.lifelines.S = false;
     state.playerSlotEpoch = { A: 3, B: 8 };
     state.playerSlots = { A: { uid: "old-a", tokenHash: "a".repeat(64) }, B: { uid: "old-b", tokenHash: "b".repeat(64) } };
-    const wrong = applyCommand(state, { type: "restartGame", pinHash: "wrong", commandId: "reset-1" }, 1, m3Bank);
+    const wrong = applyCommand(state, { type: "newGame", pinHash: "wrong", commandId: "reset-1" }, 1, m3Bank);
     assert.equal(wrong.lastCommandAccepted, false);
     assert.equal(wrong.round, round);
-    const reset = applyCommand(state, { type: "restartGame", pinHash, commandId: "reset-1" }, 1, m3Bank);
+    const reset = applyCommand(state, { type: "newGame", pinHash, commandId: "reset-1" }, 1, m3Bank);
     assert.equal(reset.lastCommandAccepted, true);
     assert.equal(reset.gameId, "reset-1");
     assert.equal(reset.engineUid, "engine");
-    assert.equal(reset.masterPinHash, null);
+    assert.equal(reset.masterPinHash, pinHash);
     assert.equal(reset.round, 1);
     assert.equal(reset.stage, "ready");
-    assert.equal(reset.teams.A.name, "Team A");
+    assert.equal(reset.teams.A.name, "Alpha");
     assert.equal(reset.teams.A.money, 0);
     assert.equal(reset.teams.B.points, 0);
     assert.deepEqual(reset.teams.A.lifelines, { S: true, I: true, M: true });
-    assert.deepEqual(reset.playerSlots, { A: null, B: null });
-    assert.deepEqual(reset.playerSlotEpoch, { A: 4, B: 9 });
+    assert.deepEqual(reset.playerSlots, state.playerSlots);
+    assert.deepEqual(reset.playerSlotEpoch, { A: 3, B: 8 });
     assert.equal(reset.mainRemainingMs.A, 60_000);
     assert.equal(reset.currentQuestion, null);
     assert.equal(reset.final, undefined);
@@ -433,24 +429,21 @@ test("restart resets R1, R4 and Final while preserving engine and invalidating b
   }
 });
 
-test("restart rejects old master, claim, player and buzz records even after the same PIN is set", () => {
+test("new game rejects old commands and buzzes while retaining player credentials", () => {
   let state = setupGame(0, m3Bank);
   state.engineUid = "engine";
   state.playerSlots = { A: { uid: "a", tokenHash: "a".repeat(64) }, B: null };
-  state = applyCommand(state, { type: "restartGame", pinHash, commandId: "reset-1" }, 1, m3Bank);
-  for (const type of ["setup", "startQuestion", "claimEngine", "restartGame"]) {
+  state = applyCommand(state, { type: "newGame", pinHash, commandId: "reset-1" }, 1, m3Bank);
+  for (const type of ["setup", "startQuestion", "claimEngine", "newGame"]) {
     const old = applyCommand(state, { type, pinHash, commandId: "old", engineUid: "old-engine" }, 2, m3Bank);
     assert.equal(old.lastCommandAccepted, false);
-    assert.equal(old.masterPinHash, null);
+    assert.equal(old.masterPinHash, pinHash);
     assert.equal(old.engineUid, "engine");
   }
-  state = applyCommand(state, { type: "setup", gameId: "reset-1", pinHash, requestedAt: 3 }, 3, m3Bank);
-  assert.equal(state.masterPinHash, pinHash);
   assert.equal(applyCommand(state, { type: "startQuestion", pinHash }, 4, m3Bank).lastCommandAccepted, false);
   const oldClaim = { type: "claimSlot", team: "A", uid: "a", tokenHash: "a".repeat(64), slotEpoch: 0 };
   assert.equal(applyPlayerCommand(state, oldClaim, 4, m3Bank).lastPlayerCommand.accepted, false);
-  assert.equal(applyPlayerCommand(state, { ...oldClaim, gameId: "reset-1" }, 4, m3Bank).lastPlayerCommand.accepted, false);
-  state = applyPlayerCommand(state, { ...oldClaim, gameId: "reset-1", slotEpoch: 1, tokenHash: "b".repeat(64) }, 5, m3Bank);
+  state = applyPlayerCommand(state, { ...oldClaim, gameId: "reset-1" }, 5, m3Bank);
   assert.equal(state.lastPlayerCommand.accepted, true);
   state.round = 4;
   state.stage = "question";
@@ -487,7 +480,7 @@ function buzzR4(state, team, at, now = at, questionKey = state.r4.questionKey) {
   }, now);
 }
 
-test("R4 buzz checks question identity, slot, and original buzz time; wrong answer starts immediate steal", () => {
+test("R4 wrong answer waits for the master before starting the steal", () => {
   let state = startR4(r4Ready(), 1_000, "key1");
   assert.equal(buzzR4(state, "A", 2_000, 2_000, "old").r4.phase, "armed");
   state = buzzR4(state, "A", 2_000);
@@ -495,25 +488,31 @@ test("R4 buzz checks question identity, slot, and original buzz time; wrong answ
   assert.equal(buzzR4(state, "B", 2_001).activeTeam, "A");
   state = m3Command(state, "judgeWrong", 3_000);
   assert.equal(state.activeTeam, "B");
-  assert.equal(state.r4.phase, "steal");
-  assert.equal(state.questionDeadline, 8_000);
-  state = m3Command(state, "judgeCorrect", 7_000);
+  assert.equal(state.r4.phase, "stealPending");
+  assert.equal(state.questionDeadline, null);
+  state = advanceTime(state, 20_000);
+  assert.equal(state.r4.phase, "stealPending");
+  state = m3Command(state, "startSteal", 21_000);
+  assert.equal(state.questionDeadline, 26_000);
+  state = m3Command(state, "judgeCorrect", 22_000);
   assert.equal(state.teams.B.points, 1);
   assert.equal(state.stage, "resolved");
 });
 
-test("R4 lifeline failure transfers to steal and long gaps expire both answer windows", () => {
+test("R4 lifeline and answer timeouts wait for a master-started steal", () => {
   let state = buzzR4(startR4(r4Ready(), 0, "q1"), "A", 1_000);
   state = m3Command(state, "useLifeline", 2_000, { lifeline: "S" });
   assert.equal(state.lifeline.deadline, null);
   state = m3Command(state, "startLifelineClock", 10_000);
   state = advanceTime(state, 40_500);
-  assert.equal(state.r4.phase, "steal");
-  assert.equal(state.questionDeadline, 45_000);
-  assert.equal(advanceTime(state, 45_500).stage, "resolved");
+  assert.equal(state.r4.phase, "stealPending");
+  assert.equal(state.questionDeadline, null);
+  state = m3Command(state, "startSteal", 50_000);
+  assert.equal(state.questionDeadline, 55_000);
+  assert.equal(advanceTime(state, 55_500).stage, "resolved");
 
   state = buzzR4(startR4(r4Ready(), 0, "q2"), "A", 1_000, 20_000);
-  assert.equal(state.stage, "resolved");
+  assert.equal(state.r4.phase, "stealPending");
   assert.equal(state.teams.A.points + state.teams.B.points, 0);
 });
 
@@ -521,23 +520,73 @@ test("R4 rejects a late answer from the first team rather than awarding the stea
   const answering = buzzR4(startR4(r4Ready(), 1_000, "q1"), "A", 1_100);
   const state = m3Command(answering, "judgeCorrect", 6_600);
   assert.equal(state.lastCommandAccepted, false);
-  assert.equal(state.r4.phase, "steal");
+  assert.equal(state.r4.phase, "stealPending");
   assert.equal(state.activeTeam, "B");
   assert.equal(state.teams.B.points, 0);
+});
+
+test("one lifeline per question applies across R4 answer and steal", () => {
+  let state = buzzR4(startR4(r4Ready(), 0, "q1"), "A", 1_000);
+  state = m3Command(state, "useLifeline", 2_000, { lifeline: "M" });
+  state = m3Command(state, "judgeWrong", 3_000);
+  state = m3Command(state, "startSteal", 4_000);
+  state = m3Command(state, "useLifeline", 5_000, { lifeline: "S" });
+  assert.equal(state.lastCommandAccepted, false);
+  assert.equal(state.teams.B.lifelines.S, true);
+  assert.equal(state.questionDeadline, 9_000);
+});
+
+test("steal lifeline failure resolves without offering another steal", () => {
+  let state = buzzR4(startR4(r4Ready(), 0, "q1"), "A", 1_000);
+  state = m3Command(state, "judgeWrong", 2_000);
+  state = m3Command(state, "startSteal", 3_000);
+  state = m3Command(state, "useLifeline", 4_000, { lifeline: "S" });
+  state = m3Command(state, "startLifelineClock", 5_000);
+  state = advanceTime(state, 35_500);
+  assert.equal(state.stage, "resolved");
+  assert.equal(state.teams.A.points + state.teams.B.points, 0);
+});
+
+test("duplicate master commands within one second are ignored but distinct final items work", () => {
+  let state = setupGame();
+  state = applyCommand(state, { type: "adjustMoney", pinHash, team: "A", amount: 100, requestedAt: 1_000 }, 1_000, questionBank);
+  state = applyCommand(state, { type: "adjustMoney", pinHash, team: "A", amount: 100, requestedAt: 1_999 }, 1_999, questionBank);
+  assert.equal(state.teams.A.money, 100);
+  assert.equal(state.lastCommandAccepted, false);
+  state = applyCommand(state, { type: "adjustMoney", pinHash, team: "A", amount: 100, requestedAt: 2_000 }, 2_000, questionBank);
+  assert.equal(state.teams.A.money, 200);
+});
+
+test("duplicate next cannot skip a rapidly resolved question", () => {
+  const bank = { ...questionBank, "1": Array.from({ length: 3 }, (_, i) => ({ id: `q${i}`, answer: "a" })) };
+  let state = startQuestion(setupGame(0, bank), 0, bank);
+  state = applyCommand(state, { type: "judgeWrong", pinHash, requestedAt: 1_000 }, 1_000, bank);
+  state = applyCommand(state, { type: "nextQuestion", pinHash, requestedAt: 2_000 }, 2_000, bank);
+  assert.equal(state.questionIndex, 1);
+  assert.equal(state.questionDeadline, 12_000);
+  state = applyCommand(state, { type: "judgeWrong", pinHash, requestedAt: 2_100 }, 2_100, bank);
+  state = applyCommand(state, { type: "nextQuestion", pinHash, requestedAt: 2_200 }, 2_200, bank);
+  assert.equal(state.lastCommandAccepted, false);
+  assert.equal(state.questionIndex, 1);
+  assert.equal(state.stage, "resolved");
 });
 
 test("R4 best of five transfers leader amount; tied fifth enters sudden death and bank exhaustion requires a pick", () => {
   let state = r4Ready();
   for (let i = 0; i < 5; i++) {
     const time = i * 10_000;
-    state = buzzR4(startR4(state, time, `q${i}`), i % 2 ? "B" : "A", time + 1);
+    if (i === 0) state = startR4(state, time, `q${i}`);
+    state = buzzR4(state, i % 2 ? "B" : "A", time + 1);
     state = m3Command(state, i === 4 ? "judgeWrong" : "judgeCorrect", time + 2);
-    if (i === 4) state = m3Command(state, "judgeWrong", time + 3);
-    state = m3Command(state, "nextQuestion", time + 4);
+    if (i === 4) {
+      state = m3Command(state, "startSteal", time + 3);
+      state = m3Command(state, "judgeWrong", time + 1_003);
+    }
+    state = m3Command(state, "nextQuestion", time + 2_004, { questionKey: `q${i + 1}` });
   }
   assert.equal(state.teams.A.points, 2);
   assert.equal(state.teams.B.points, 2);
-  state = buzzR4(startR4(state, 60_000, "sudden"), "B", 60_001);
+  state = buzzR4(state, "B", 60_001);
   state = m3Command(state, "judgeCorrect", 60_002);
   assert.equal(state.r4.winner, "B");
   assert.equal(state.teams.B.money, 1_600);
@@ -548,10 +597,11 @@ test("R4 best of five transfers leader amount; tied fifth enters sudden death an
   state.teams.A.points = state.teams.B.points = 2;
   state = buzzR4(startR4(state, 0, "last"), "A", 1);
   state = m3Command(state, "judgeWrong", 2);
-  state = m3Command(state, "judgeWrong", 3);
-  state = m3Command(state, "nextQuestion", 4);
+  state = m3Command(state, "startSteal", 3);
+  state = m3Command(state, "judgeWrong", 1_002);
+  state = m3Command(state, "nextQuestion", 1_004, { questionKey: "after-last" });
   assert.equal(state.stage, "r4PickWinner");
-  state = m3Command(state, "pickR4Winner", 5, { team: "A" });
+  state = m3Command(state, "pickR4Winner", 1_005, { team: "A" });
   assert.equal(state.r4.winner, "A");
   assert.equal(state.teams.A.money, 2_000);
 });
@@ -561,17 +611,17 @@ test("Final preview and countdown award correct payout, and expiry wins a tie", 
   let state = r4Ready();
   state.stage = "r4PickWinner";
   state = m3Command(state, "pickR4Winner", 0, { team: "B" });
-  state = m3Command(state, "nextRound", 1);
-  state = m3Command(state, "startFinal", 2);
+  state = m3Command(state, "nextRound", 1_001);
+  state = m3Command(state, "startFinal", 1_002);
   assert.equal(state.stage, "finalPreview");
   const jackpot = state.final.jackpot;
   let preview = state;
   for (let index = 0; index < 6; index++) preview = m3Command(preview, "solveFinalItem", 5_000, { index });
   assert.equal(preview.final.payout.total, jackpot + Math.round(jackpot * .1));
-  let countdown = advanceTime(state, 40_002);
+  let countdown = advanceTime(state, 41_002);
   assert.equal(countdown.stage, "finalCountdown");
-  assert.equal(finalRemaining(countdown.final, 40_002), Math.round(jackpot / 2));
-  for (let index = 0; index < 6; index++) countdown = m3Command(countdown, "solveFinalItem", 40_002, { index });
+  assert.equal(finalRemaining(countdown.final, 41_002), Math.round(jackpot / 2));
+  for (let index = 0; index < 6; index++) countdown = m3Command(countdown, "solveFinalItem", 41_002, { index });
   assert.equal(countdown.final.payout.finalPrize, Math.round(jackpot / 2));
   const expired = m3Command(state, "solveFinalItem", state.final.deadline, { index: 0 });
   assert.equal(expired.stage, "finalComplete");
