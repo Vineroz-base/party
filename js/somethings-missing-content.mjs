@@ -1,6 +1,13 @@
 export function imagePathsForRound(questions, round) {
   const items = [...(questions[String(round)] || []), questions.final].filter(Boolean);
-  return [...new Set(items.flatMap(item => [item.image, item.revealImage]).filter(Boolean))];
+  return [...new Set(items.flatMap(item => [item.image, item.revealImage, ...(item.itemRevealImages || [])]).filter(Boolean))];
+}
+
+export function finalOverlays(question, final, stage) {
+  const solved = new Set(stage === "finalComplete" ? [0, 1, 2, 3, 4, 5] : final?.solved || []);
+  return (question.itemRevealImages || [])
+    .map((src, index) => ({ index, src }))
+    .filter(item => item.src && solved.has(item.index));
 }
 
 export function revealAllowed(state) {

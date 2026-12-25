@@ -1,5 +1,5 @@
 import { advanceTime, createInitialState, displaySeconds, applyBuzz, applyCommand, applyPlayerCommand, commandMatchesGame, finalRemaining, hasChoices } from "./somethings-missing-engine.mjs";
-import { cardParts, imagePathsForRound, questionImagePath, revealAllowed } from "./somethings-missing-content.mjs";
+import { cardParts, finalOverlays, imagePathsForRound, questionImagePath, revealAllowed } from "./somethings-missing-content.mjs";
 import {
   authReady,
   announceEngineCandidate,
@@ -27,6 +27,7 @@ const elements = {
   questionClock: $("questionClock"),
   questionNumber: $("questionNumber"),
   questionImage: $("questionImage"),
+  finalOverlays: $("finalOverlays"),
   questionText: $("questionText"),
   emptyQuestion: $("emptyQuestion"),
   answerReveal: $("answerReveal"),
@@ -49,6 +50,52 @@ let unsubscribeBuzz = null;
 const qrCodes = { A: null, B: null };
 let preloadedRound = null;
 let preloadedImages = [];
+let overlayQuestionKey = null;
+
+function positionOverlays() {
+  const image = elements.questionImage;
+  const frame = image.parentElement;
+  if (!image.naturalWidth || !image.naturalHeight || image.classList.contains("hidden")) {
+    elements.finalOverlays.style.display = "none";
+    return;
+  }
+  const scale = Math.min(frame.clientWidth / image.naturalWidth, frame.clientHeight / image.naturalHeight);
+  const width = image.naturalWidth * scale;
+  const height = image.naturalHeight * scale;
+  Object.assign(elements.finalOverlays.style, {
+    display: "", width: `${width}px`, height: `${height}px`,
+    left: `${(frame.clientWidth - width) / 2}px`, top: `${(frame.clientHeight - height) / 2}px`
+  });
+}
+
+function renderFinalOverlays(state) {
+  const question = state.currentQuestion;
+  const key = state.round === 5 && state.stage !== "finalReady" && question
+    ? `${state.gameId || "legacy"}:${question.id}` : null;
+  if (key !== overlayQuestionKey) {
+    elements.finalOverlays.replaceChildren();
+    overlayQuestionKey = key;
+  }
+  const wanted = key ? finalOverlays(question, state.final, state.stage) : [];
+  const indices = new Set(wanted.map(item => String(item.index)));
+  for (const child of [...elements.finalOverlays.children]) {
+    if (!indices.has(child.dataset.index)) child.remove();
+  }
+  for (const { index, src } of wanted) {
+    const existing = elements.finalOverlays.querySelector(`[data-index="${index}"]`);
+    if (existing && existing.getAttribute("src") === src) continue;
+    if (existing) existing.remove();
+    const image = document.createElement("img");
+    image.alt = "";
+    image.dataset.index = String(index);
+    image.src = src;
+    elements.finalOverlays.append(image);
+  }
+  positionOverlays();
+}
+
+elements.questionImage.addEventListener("load", positionOverlays);
+new ResizeObserver(positionOverlays).observe(elements.questionImage.parentElement);
 
 function preloadImages(round) {
   if (round === preloadedRound) return;
@@ -150,7 +197,8 @@ function render() {
     const question = state.currentQuestion;
     const revealed = revealAllowed(state);
     const textCard = question.type === "text";
-    const imageSrc = questionImagePath(question, revealed);
+    const imageSrc = isFinal && question.itemRevealImages
+      ? question.image || "" : questionImagePath(question, revealed);
     if (imageSrc) elements.questionImage.src = imageSrc;
     else elements.questionImage.removeAttribute("src");
     elements.questionImage.alt = `Question ${state.currentQuestion.id}`;
@@ -185,6 +233,7 @@ function render() {
     } else {
       elements.choicePanel.classList.add("hidden");
     }
+    renderFinalOverlays(state);
   } else {
     elements.questionImage.removeAttribute("src");
     elements.questionImage.classList.add("hidden");

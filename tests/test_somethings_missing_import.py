@@ -21,7 +21,8 @@ def rows():
     return questions + [
         {"id": "final", "round": "final", "type": "image",
          "image": "questions/images/final-01-placeholder.svg",
-         "revealImage": "questions/images/r4-q01-placeholder.svg", "answer": f"項目{n}"}
+         "revealImage": f"questions/images/r4-q{n + 1:02}-placeholder.svg" if n != 2 else "",
+         "answer": f"項目{n}"}
         for n in range(6)
     ]
 
@@ -48,6 +49,10 @@ class ImportTest(unittest.TestCase):
         self.assertIn("\n", bank["rounds"]["1"][0]["text"])
         self.assertEqual(bank["rounds"]["1"][0]["correctChoice"], 0)
         self.assertEqual(len(bank["final"]["items"]), 6)
+        self.assertEqual(bank["final"]["itemRevealImages"], [
+            f"questions/images/r4-q{n + 1:02}-placeholder.svg" if n != 2 else "" for n in range(6)
+        ])
+        self.assertNotIn("revealImage", bank["final"])
 
     def test_invalid_inputs_do_not_overwrite(self):
         variants = []

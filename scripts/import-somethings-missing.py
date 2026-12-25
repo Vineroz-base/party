@@ -59,13 +59,15 @@ def convert(source):
             image_path(row["image"], line, "image")
             image_path(row["revealImage"], line, "revealImage")
             item = {"id": ident, "type": kind}
-            for name in ("image", "revealImage", "text"):
+            for name in ("image", "text"):
                 if row[name]:
                     item[name] = row[name]
             choices = [row["choiceA"], row["choiceB"], row["choiceC"]]
             if rnd in ("final", "5"):
                 if any(choices) or row["correctChoice"]:
                     fail(line, "Final rows cannot contain choices")
+                if kind == "text" and row["revealImage"]:
+                    fail(line, "Final item overlays require an image question")
                 if kind == "text" and row["text"].count("＿＿") != 6:
                     fail(line, "a text Final requires exactly six ＿＿ placeholders")
                 if final is None:
@@ -73,16 +75,19 @@ def convert(source):
                         fail(line, f"duplicate id {ident}")
                     seen.add(ident)
                     final_metadata = item
-                    final = {**item, "items": []}
+                    final = {**item, "items": [], "itemRevealImages": []}
                 elif item != final_metadata:
                     fail(line, "all six Final rows must have identical id and question metadata")
                 final["items"].append(row["answer"])
+                final["itemRevealImages"].append(row["revealImage"])
                 if len(final["items"]) > 6:
                     fail(line, "Final must have exactly six rows")
                 continue
             if ident in seen:
                 fail(line, f"duplicate id {ident}")
             seen.add(ident)
+            if row["revealImage"]:
+                item["revealImage"] = row["revealImage"]
             item["answer"] = row["answer"]
             if any(choices) or row["correctChoice"]:
                 if not all(choices) or len({c.casefold() for c in choices}) != 3:

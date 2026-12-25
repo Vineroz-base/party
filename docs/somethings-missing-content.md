@@ -32,7 +32,8 @@ The top level has `schemaVersion: 1`, a `rounds` object keyed by `"1"` through `
   "final": {
     "id": "final-01",
     "image": "questions/images/final-01.jpg",
-    "items": ["Item one", "Item two", "Item three", "Item four", "Item five", "Item six"]
+    "items": ["Item one", "Item two", "Item three", "Item four", "Item five", "Item six"],
+    "itemRevealImages": ["questions/images/final-01-item1.png", "", "", "", "", ""]
   }
 }
 ```
@@ -40,13 +41,13 @@ The top level has `schemaVersion: 1`, a `rounds` object keyed by `"1"` through `
 - `id`: unique stable identifier, formatted `r{round}-q{two-digit-number}`.
 - `image`: repository-relative path to the question image.
 - `type`: `image` (the default when omitted) or `text`. Text questions use `text` instead of `image`; write each blank as `＿＿` (two full-width underscores). All blanks show the answer highlighted when revealed.
-- `revealImage`: optional repository-relative path displayed on reveal. If omitted, the question image remains; text cards remain visible, with a reveal image behind them if supplied.
+- `revealImage` for R1–R4: optional repository-relative path displayed on reveal. If omitted, the question image remains; text cards remain visible, with a reveal image behind them if supplied.
 - `answer`: short answer shown on the master page and on the game page only after reveal.
 - `choices`: array of three strings for a Multiple Choice lifeline; use an empty array when no choices are prepared.
 - The correct choice is the entry matching `answer` (ignoring case and surrounding spaces). If the choice text differs from the answer, add `correctChoice: 0`, `1`, or `2` for the first, second, or third option. The master page warns if no correct option can be determined.
 - Keep each round array in the order questions should be played.
 
-R4 uses the same question fields as R1–R3. Its answer and reveal image remain hidden after the first failure until the steal ends. Add as many R4 questions as desired for sudden death; if they run out, the master chooses the winner. The Final `items` array must contain exactly six nonempty answer strings in the intended button order; the game displays each only after the master marks it solved. At the end, the Final reveal image and all answers appear. A text Final must contain six `＿＿` blanks, filled in item order.
+R4 uses the same question fields as R1–R3. Its answer and reveal image remain hidden after the first failure until the steal ends. Add as many R4 questions as desired for sudden death; if they run out, the master chooses the winner. The Final `items` array must contain exactly six nonempty answer strings in button order. Optional `itemRevealImages` contains six corresponding paths (or empty strings), displayed as overlays as each item is solved and all displayed at the end. Use transparent PNG or WebP images with the same canvas dimensions and alignment as the base image; overlays are scaled to the base's displayed rectangle. Legacy Final content with a single `revealImage` and no `itemRevealImages` still swaps that image at the end. A text Final must contain six `＿＿` blanks, filled in item order, and cannot use item overlays.
 
 ## Import from Excel or CSV
 
@@ -58,7 +59,7 @@ python scripts\import-somethings-missing.py path\to\questions.csv
 
 The importer replaces `questions/questions.json` only after validation. To preview elsewhere, add `--output path\to\preview.json`. Paths in `image` and `revealImage` are relative to the repository root, use `/`, and must already exist. Give each R1–R4 question a unique ID and a round of `1`–`4`. An omitted type means `image`. Image rows need an image and no text; text rows need text containing `＿＿` and no image. A question may have no choices; otherwise give three distinct choices and set `correctChoice` to `A`, `B` or `C`.
 
-For the Final, supply **six rows**, one item answer per row in button order, each with `round` set to `final`, the same ID and identical `type`, `image`, `revealImage`, and `text`. Leave all choice columns empty. This six-row group represents one Final question; its ID must differ from all other questions. A text Final needs exactly six blanks. No output is written if validation fails.
+For the Final, supply **six rows**, one item answer per row in button order, each with `round` set to `final`, the same ID and identical `type`, `image`, and `text`. Each row's optional `revealImage` is that item's transparent overlay; leave it blank for no overlay. Leave all choice columns empty. This six-row group represents one Final question; its ID must differ from all other questions. A text Final needs exactly six blanks and no overlays. No output is written if validation fails.
 
 ## Image naming and preparation
 

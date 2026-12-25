@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cardParts, imagePathsForRound, questionImagePath, revealAllowed } from "../js/somethings-missing-content.mjs";
+import { cardParts, finalOverlays, imagePathsForRound, questionImagePath, revealAllowed } from "../js/somethings-missing-content.mjs";
 
 test("preload includes round and Final images and reveal images", () => {
   const bank = { "1": [{ image: "q", revealImage: "a" }, { type: "text", revealImage: "a" }], final: { image: "f", revealImage: "fa" } };
@@ -26,4 +26,15 @@ test("reveal image replaces the question image, with fallback when missing", () 
   assert.equal(questionImagePath({ image: "q", revealImage: "a" }, true), "a");
   assert.equal(questionImagePath({ image: "q" }, true), "q");
   assert.equal(questionImagePath({ type: "text" }, false), "");
+});
+
+test("Final overlays follow item indexes in random solve order and reveal all at end", () => {
+  const question = { itemRevealImages: ["a", "b", "", "d", "e", "f"] };
+  assert.deepEqual(finalOverlays(question, { solved: [4, 0, 3] }, "finalCountdown"),
+    [{ index: 0, src: "a" }, { index: 3, src: "d" }, { index: 4, src: "e" }]);
+  assert.deepEqual(finalOverlays(question, { solved: [4, 0, 3] }, "finalComplete").map(item => item.index),
+    [0, 1, 3, 4, 5]);
+  assert.deepEqual(finalOverlays({}, { solved: [1] }, "finalCountdown"), []);
+  assert.deepEqual(imagePathsForRound({ final: { image: "base", ...question } }, 5),
+    ["base", "a", "b", "d", "e", "f"]);
 });

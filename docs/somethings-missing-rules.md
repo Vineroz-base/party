@@ -137,7 +137,7 @@ The answer, filled text and reveal image stay hidden after the first failed answ
 - Reserve side-panel space for the R4 scoreboard (0–3) and centre space for the Final's six item slots (M3).
 - R4: scoreboard and buzz-winner highlight.
 - Final: six slots ticking off, live draining Jackpot, countdown.
-- Questions may be images or centred text cards with `＿＿` blanks. On reveal, blanks are filled and highlighted. An optional reveal image is displayed at reveal; otherwise an image question keeps its original image. Final content is revealed when the Final ends.
+- Questions may be images or centred text cards with `＿＿` blanks. On reveal, blanks are filled and highlighted. In R1–R4, an optional reveal image replaces the question image. The Final may instead use one transparent overlay per item: show it when the item is solved and show all overlays at the end.
 
 ## 10. Content & Implementation Scope
 
