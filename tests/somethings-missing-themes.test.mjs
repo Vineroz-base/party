@@ -6,8 +6,11 @@ import { themeIntroActive, themePresentation } from "../js/somethings-missing-th
 const bank = { "1": [{ id: "q", answer: "a" }], final: { id: "final", items: ["1", "2", "3", "4", "5", "6"] } };
 const command = (state, type, at, details = {}) => applyCommand(state, { type, pinHash: "pin", requestedAt: at, ...details }, at, bank);
 
-test("initial setup and new game persist one intro, without replaying on setup or recovery", () => {
-  let state = command(createInitialState(bank), "setup", 1000);
+test("manual Round 1 start persists one intro, while setup and new game wait for the host", () => {
+  let state = command(createInitialState(bank), "setup", 0);
+  assert.equal(state.themeIntro, undefined);
+  assert.equal(command(state, "startQuestion", 500).stage, "ready");
+  state = command(state, "startRound", 1000);
   const intro = structuredClone(state.themeIntro);
   const order = structuredClone(state.questionOrderByRound);
   assert.equal(intro.startedAt, 1000);
@@ -27,10 +30,20 @@ test("initial setup and new game persist one intro, without replaying on setup o
   assert.equal(started.currentQuestion.id, questionAt(state, bank).id);
   assert.deepEqual(started.questionOrderByRound, order);
   assert.equal(themePresentation(started, 6000), null);
+  const legacyPlaying = structuredClone(started);
+  delete legacyPlaying.round1Started;
+  const judgedLegacy = command(legacyPlaying, "judgeCorrect", 6500);
+  assert.equal(judgedLegacy.stage, "resolved");
+  assert.equal(judgedLegacy.teams.A.money, 300);
   const reset = command(started, "newGame", 7000, { commandId: "new" });
-  assert.equal(reset.themeIntro.startedAt, 7000);
+  assert.equal(reset.themeIntro, undefined);
+  assert.equal(reset.round1Started, false);
   const rejected = command(reset, "nextRound", 8000, { gameId: "new" });
   assert.deepEqual(rejected.themeIntro, reset.themeIntro);
+  const manual = command(reset, "startRound", 8000, { gameId: "new" });
+  assert.equal(manual.themeIntro.startedAt, 8000);
+  const repeated = command(manual, "startRound", 9500, { gameId: "new" });
+  assert.deepEqual(repeated.themeIntro, manual.themeIntro);
 });
 
 test("each round transition has a timed intro and Final keeps its full preview", () => {
@@ -60,8 +73,8 @@ test("each round transition has a timed intro and Final keeps its full preview",
 });
 
 test("late start delivery uses event time and legacy or active phases never spin", () => {
-  const state = createInitialState(bank);
-  const late = applyCommand(state, { type: "setup", pinHash: "pin", requestedAt: 1000 }, 7000, bank);
+  const state = command(createInitialState(bank), "setup", 0);
+  const late = applyCommand(state, { type: "startRound", pinHash: "pin", requestedAt: 1000 }, 7000, bank);
   assert.equal(themePresentation(late, 7000).label, "飲品／食品");
   assert.equal(themePresentation(late, 7000).spinning, false);
   for (const stage of ["question", "resolved", "roundComplete", "finalPreview", "finalCountdown", "finalComplete"]) {

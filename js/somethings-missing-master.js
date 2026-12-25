@@ -1,5 +1,5 @@
 import { authReady, serverNow, submitMasterCommand, subscribeToEngineCandidate, subscribeToEngineClaimResult, subscribeToState } from "./somethings-missing-firebase.mjs";
-import { displaySeconds, finalRemaining, hasChoices, questionAt, refreshCurrentQuestion } from "./somethings-missing-engine.mjs";
+import { canStartRound1, displaySeconds, finalRemaining, hasChoices, questionAt, refreshCurrentQuestion } from "./somethings-missing-engine.mjs";
 import { enableWakeLock } from "./somethings-missing-wake-lock.mjs";
 import { displayError, lifelineLabel, roundEndReason } from "./somethings-missing-i18n.mjs";
 import { themeIntroActive } from "./somethings-missing-themes.mjs";
@@ -9,6 +9,7 @@ const pinInput = $("pinInput");
 const saveSetup = $("saveSetup");
 const masterStatus = $("masterStatus");
 const controls = {
+  startRound: $("startRound"),
   startQuestion: $("startQuestion"),
   correctAnswer: $("correctAnswer"),
   wrongAnswer: $("wrongAnswer"),
@@ -50,7 +51,10 @@ function updateButtons() {
   controls.startQuestion.classList.toggle("hidden", gameState?.stage !== "ready");
   controls.nextQuestion.classList.toggle("hidden", gameState?.stage !== "resolved");
   const introActive = themeIntroActive(gameState, serverNow());
-  controls.startQuestion.disabled = !unlocked || gameState?.stage !== "ready" || gameState?.round >= 5 || introActive;
+  const firstRoundWaiting = canStartRound1(gameState);
+  controls.startRound.classList.toggle("hidden", !firstRoundWaiting);
+  controls.startRound.disabled = !unlocked || !firstRoundWaiting;
+  controls.startQuestion.disabled = !unlocked || gameState?.stage !== "ready" || gameState?.round >= 5 || introActive || firstRoundWaiting;
   const canJudge = gameState?.stage === "question" && (gameState.round !== 4 || ["answer", "steal"].includes(gameState.r4?.phase));
   $("startSteal").disabled = !unlocked || gameState?.stage !== "question" || gameState?.paused || gameState?.r4?.phase !== "stealPending";
   controls.correctAnswer.disabled = !unlocked || !canJudge;
@@ -208,6 +212,7 @@ saveSetup.addEventListener("click", async () => {
 });
 
 for (const [id, type] of [
+  ["startRound", "startRound"],
   ["startQuestion", "startQuestion"],
   ["correctAnswer", "judgeCorrect"],
   ["wrongAnswer", "judgeWrong"],

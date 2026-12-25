@@ -77,6 +77,7 @@ test("R1-R3 judgments require resolution and reveal, including stale correct fla
   const bank = { "1": [{ id: "q", answer: "a", choices: ["a", "b", "c"] }] };
   const ready = createInitialState(bank);
   ready.masterPinHash = "pin";
+  ready.round1Started = true;
   const send = (state, type, at, details = {}) => applyCommand(state, { type, pinHash: "pin", requestedAt: at, ...details }, at, bank);
   const playing = send(ready, "startQuestion", 0);
   assert.equal(questionJudgement(playing), null);

@@ -39,6 +39,7 @@ function setupGame(now = 0, bank = questionBank) {
   }, now, bank);
   // Timing/scoring fixtures model existing games without presentation metadata.
   delete state.themeIntro;
+  state.round1Started = true;
   return state;
 }
 

@@ -21,6 +21,7 @@
       <strong id="teamAMoney" class="money">$0</strong>
       <p class="team-stat">主計時</p>
       <strong id="teamAClock" class="main-clock">60</strong>
+      <div id="teamATimerSlot" class="team-question-slot"></div>
       <p class="team-stat">求助錦囊</p>
       <div id="teamALifelines" class="lifeline-status" aria-label="A 隊求助錦囊"><span data-lifeline="S" class="lifeline-card" aria-label="S - SOS">S</span><span data-lifeline="I" class="lifeline-card" aria-label="I - ICE">I</span><span data-lifeline="M" class="lifeline-card" aria-label="M - MC">M</span></div>
       <div id="teamAJoin" class="join-slot"><span>掃描加入</span><canvas id="teamAQr" width="180" height="180" aria-label="掃描加入 A 隊"></canvas></div>
@@ -34,7 +35,7 @@
       <div class="question-meta">
         <span id="questionNumber">準備就緒</span>
       </div>
-      <div class="center-display">
+      <div id="centerDisplay" class="center-display">
         <div id="r4ScorePanel" class="r4-score-panel hidden" aria-label="第四回合得分">
           <div><span id="teamAScoreName">A 隊</span><strong id="teamAScore">0</strong></div>
           <span>第四回合得分</span>
@@ -58,8 +59,8 @@
         <div id="answerReveal" class="answer-reveal hidden" aria-live="polite"></div>
       </div>
       <div id="choicePanel" class="choice-panel hidden" aria-live="polite"></div>
-      <p id="questionStatus" class="question-status" aria-live="polite">等候主持人開始。</p>
-      <div class="final-reserve" aria-label="終極回合項目">
+      <p id="questionStatus" class="sr-only" aria-live="polite">等候主持人開始。</p>
+      <div id="finalReserve" class="final-reserve hidden" aria-label="終極回合項目">
         <span id="finalLabel">終極回合項目</span>
         <div id="finalSlots" class="final-slots"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span></div>
       </div>
@@ -70,6 +71,7 @@
       <strong id="teamBMoney" class="money">$0</strong>
       <p class="team-stat">主計時</p>
       <strong id="teamBClock" class="main-clock">60</strong>
+      <div id="teamBTimerSlot" class="team-question-slot"></div>
       <p class="team-stat">求助錦囊</p>
       <div id="teamBLifelines" class="lifeline-status" aria-label="B 隊求助錦囊"><span data-lifeline="S" class="lifeline-card" aria-label="S - SOS">S</span><span data-lifeline="I" class="lifeline-card" aria-label="I - ICE">I</span><span data-lifeline="M" class="lifeline-card" aria-label="M - MC">M</span></div>
       <div id="teamBJoin" class="join-slot"><span>掃描加入</span><canvas id="teamBQr" width="180" height="180" aria-label="掃描加入 B 隊"></canvas></div>

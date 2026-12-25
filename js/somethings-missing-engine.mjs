@@ -35,6 +35,7 @@ export function createInitialState(questions = [], engineUid = null, random = Ma
     schemaVersion: 1,
     stage: "ready",
     round: 1,
+    round1Started: false,
     questionIndex: 0,
     questionOrderByRound,
     questionCountByRound: Object.fromEntries(
@@ -77,6 +78,11 @@ export function questionAt(state, questions = {}, index = state.questionIndex) {
   if (!order) return bank[index];
   const id = order[index];
   return id === undefined ? undefined : bank.find(question => question.id === id);
+}
+
+export function canStartRound1(state) {
+  return state?.round === 1 && state.stage === "ready" && state.questionIndex === 0
+    && !state.currentQuestion && !state.round1Started;
 }
 
 export function displaySeconds(deadline, now) {
@@ -357,6 +363,11 @@ function finishRound(state, reason) {
 
 function applyAt(state, command, now, questions) {
   if (["startQuestion", "startFinal"].includes(command.type) && themeIntroActive(state, now)) return state;
+  if (command.type === "startQuestion" && canStartRound1(state)) return state;
+  if (command.type === "startRound") {
+    if (canStartRound1(state)) state.round1Started = true;
+    return state;
+  }
   if (command.type === "newGame") {
     if (!state.masterPinHash || typeof command.commandId !== "string" || !command.commandId) return state;
     const reset = createInitialState(questions, state.engineUid);
@@ -638,7 +649,7 @@ export function applyCommand(input, command, now, questions = {}) {
   const applied = pinWasSet || (command.type === "setup" && state.stage === "ready")
     || JSON.stringify(updated) !== before;
   if (applied) {
-    if (pinWasSet && command.type === "setup" || command.type === "newGame"
+    if (command.type === "startRound"
       || command.type === "nextRound" && updated.round !== input.round) {
       updated.themeIntro = { round: updated.round, startedAt: commandTime, seed: Math.floor(Math.random() * 1_000_000) };
     }

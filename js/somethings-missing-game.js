@@ -148,9 +148,15 @@ function render() {
   const isFinal = state.round === 5;
   const timerVisible = state.stage === "question" && (state.round !== 4 || ["answer", "steal"].includes(state.r4?.phase))
     || ["finalPreview", "finalCountdown"].includes(state.stage);
+  const timer = $("questionTimer");
+  const timerHost = isFinal ? $("centerDisplay") : $(`team${state.activeTeam}TimerSlot`);
+  if (timer.parentElement !== timerHost) timerHost.append(timer);
+  const countdownRunning = state.stage === "question" && !state.paused
+    && (state.lifeline ? state.lifeline.deadline != null : state.questionDeadline != null);
   $("questionTimer").classList.toggle("hidden", !timerVisible);
-  $("questionTimer").classList.toggle("active", timerVisible && state.round !== 4);
+  $("questionTimer").classList.toggle("active", timerVisible);
   $("r4ScorePanel").classList.toggle("hidden", state.round !== 4);
+  $("finalReserve").classList.toggle("hidden", !isFinal);
   elements.roundTitle.textContent = isFinal ? "終極回合" : `第 ${state.round} 回合`;
   elements.turnLabel.textContent = state.stage === "question" ? state.round === 4 && state.r4?.phase === "armed"
     ? "搶答已開始" : `${state.teams[state.activeTeam].name}${state.paused ? " · 已暫停" : ""}` : ({
@@ -190,6 +196,7 @@ function render() {
     view.money.textContent = `$${Math.round(team.money).toLocaleString("en-US")}`;
     view.card.classList.toggle("active", state.stage === "question" && state.activeTeam === teamId
       && !(state.round === 4 && state.r4?.phase === "armed"));
+    view.card.classList.toggle("dimmed", countdownRunning && state.activeTeam !== teamId);
     const remaining = state.paused && state.activeTeam === teamId
       ? state.pauseRemaining?.mainMs ?? state.mainRemainingMs[teamId]
       : state.mainDeadline != null && state.activeTeam === teamId

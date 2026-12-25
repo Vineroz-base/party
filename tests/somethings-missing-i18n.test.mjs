@@ -14,6 +14,7 @@ class Element {
     this.style = {};
     this.children = [];
     this.attributes = {};
+    this.listeners = {};
     const classes = new Set();
     this.classList = {
       add: name => classes.add(name),
@@ -23,9 +24,10 @@ class Element {
     };
     this.parentElement = { clientWidth: 100, clientHeight: 100 };
   }
-  addEventListener() {}
+  addEventListener(name, listener) { this.listeners[name] = listener; }
+  click() { return this.listeners.click?.(); }
   replaceChildren(...children) { this.children = children; }
-  append(child) { this.children.push(child); }
+  append(child) { this.children.push(child); child.parentElement = this; }
   removeAttribute() {}
   setAttribute(name, value) { this.attributes[name] = value; }
   querySelector() { return null; }
@@ -34,6 +36,7 @@ class Element {
 
 async function page(script, query = "", bank = {}) {
   const elements = new Map();
+  const commands = [];
   const get = id => {
     if (!elements.has(id)) {
       const element = new Element();
@@ -59,12 +62,13 @@ async function page(script, query = "", bank = {}) {
     ...engine, ...content, ...i18n, ...themes, document, console, URL, URLSearchParams, testBank: bank,
     window: { innerWidth: 1920, location: { search: query, href: "https://example.test/" }, QRious: class {}, getComputedStyle: () => ({ fontSize: "100px" }), matchMedia: () => ({ matches: false }) },
     ResizeObserver: class { observe() {} },
-    serverNow: () => 1000
+    serverNow: () => 1000,
+    submitMasterCommand: async (command, pinHash, queued) => { commands.push({ ...command, pinHash }); queued("test-command"); }
   });
   const setBank = script === "master" ? "questionBank = testBank;" : "";
   const unlock = script === "master" ? "if (unlock) currentPinHash = state.masterPinHash;" : "";
   vm.runInContext(`${source}\nglobalThis.testRender = (state, unlock = false) => { ${setBank} ${setState}; ${unlock} render(); };`, context);
-  return { get, render: context.testRender, lifelines };
+  return { get, render: context.testRender, lifelines, commands };
 }
 
 test("page metadata, titles and lifeline buttons use the requested language and labels", async () => {
@@ -154,6 +158,7 @@ test("roulette render uses saved elapsed time and restores the fixed card and ho
   const state = engine.createInitialState({}, "engine");
   state.playerSlots = { A: {}, B: {} };
   state.masterPinHash = "pin";
+  state.round1Started = true;
   state.themeIntro = { round: 1, startedAt: 0, seed: 7 };
   ui.render(state);
   host.render(state, true);
@@ -206,6 +211,64 @@ test("game center, lifeline cards and answer row follow active and revealed stat
   state.final = { jackpot: 500, solved: [] };
   ui.render(state);
   assert.equal(ui.get("r4ScorePanel").classList.contains("hidden"), true);
+});
+
+test("question timer follows the active team, inactive dimming ends with countdown, and Final slots stay hidden", async () => {
+  const ui = await page("game");
+  const state = engine.createInitialState({}, "engine");
+  state.playerSlots = { A: {}, B: {} };
+  state.stage = "question";
+  state.currentQuestion = { id: "q", image: "q.svg", answer: "答案" };
+  state.questionDeadline = 5000;
+  for (const team of ["A", "B"]) {
+    state.activeTeam = team;
+    ui.render(JSON.parse(JSON.stringify(state)));
+    assert.equal(ui.get("questionTimer").parentElement, ui.get(`team${team}TimerSlot`));
+    assert.equal(ui.get(`team${team}`).classList.contains("dimmed"), false);
+    assert.equal(ui.get(`team${team === "A" ? "B" : "A"}`).classList.contains("dimmed"), true);
+    assert.equal(ui.get("finalReserve").classList.contains("hidden"), true);
+  }
+  state.paused = true;
+  ui.render(state);
+  assert.equal(ui.get("teamA").classList.contains("dimmed"), false);
+  state.paused = false;
+  state.lifeline = { type: "M", deadline: null };
+  state.questionDeadline = null;
+  ui.render(state);
+  assert.equal(ui.get("teamA").classList.contains("dimmed"), false);
+  state.lifeline = { type: "S", deadline: 5000 };
+  ui.render(state);
+  assert.equal(ui.get("teamA").classList.contains("dimmed"), true);
+  state.stage = "roundComplete";
+  ui.render(state);
+  for (const team of ["A", "B"]) assert.equal(ui.get(`team${team}`).classList.contains("dimmed"), false);
+  state.round = 5;
+  state.stage = "finalReady";
+  state.final = { jackpot: 500, solved: [] };
+  ui.render(state);
+  assert.equal(ui.get("finalReserve").classList.contains("hidden"), false);
+  assert.equal(ui.get("questionTimer").parentElement, ui.get("centerDisplay"));
+});
+
+test("host offers manual Round 1 start before enabling the first question", async () => {
+  const host = await page("master");
+  const state = engine.createInitialState({});
+  state.masterPinHash = "pin";
+  host.render(state, true);
+  assert.equal(host.get("startRound").classList.contains("hidden"), false);
+  assert.equal(host.get("startRound").disabled, false);
+  assert.equal(host.get("startQuestion").disabled, true);
+  await host.get("startRound").click();
+  assert.equal(host.commands[0].type, "startRound");
+  assert.equal(host.commands[0].pinHash, "pin");
+  state.round1Started = true;
+  state.themeIntro = { round: 1, startedAt: 0, seed: 7 };
+  host.render(state, true);
+  assert.equal(host.get("startRound").classList.contains("hidden"), true);
+  assert.equal(host.get("startQuestion").disabled, true);
+  state.themeIntro.startedAt = -5000;
+  host.render(JSON.parse(JSON.stringify(state)), true);
+  assert.equal(host.get("startQuestion").disabled, false);
 });
 
 test("host and player render localized dynamic status", async () => {
