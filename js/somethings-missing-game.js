@@ -1,5 +1,6 @@
 import { advanceTime, createInitialState, displaySeconds, applyBuzz, applyCommand, applyPlayerCommand, commandMatchesGame, finalRemaining, hasChoices, refreshCurrentQuestion } from "./somethings-missing-engine.mjs";
 import { cardParts, finalOverlays, imagePathsForRound, questionHints, questionImagePath, revealAllowed } from "./somethings-missing-content.mjs";
+import { displayError, lifelineLabel } from "./somethings-missing-i18n.mjs";
 import {
   authReady,
   announceEngineCandidate,
@@ -119,7 +120,7 @@ function fitCard(card) {
 
 function showError(error) {
   console.error("Something's Missing engine error:", error);
-  elements.connection.textContent = `Connection / engine error: ${error.message || error}`;
+  elements.connection.textContent = `連線或遊戲引擎錯誤：${displayError(error)}`;
   elements.connection.classList.add("error");
 }
 
@@ -133,21 +134,21 @@ function render() {
   const now = serverNow();
   const state = refreshCurrentQuestion(currentState, questions);
   const isFinal = state.round === 5;
-  elements.roundTitle.textContent = isFinal ? "FINAL" : `ROUND ${state.round}`;
+  elements.roundTitle.textContent = isFinal ? "終極回合" : `第 ${state.round} 回合`;
   elements.turnLabel.textContent = state.stage === "question" ? state.round === 4 && state.r4?.phase === "armed"
-    ? "BUZZERS ARMED" : `${state.teams[state.activeTeam].name}${state.paused ? " · PAUSED" : ""}` : ({
-    ready: "Ready",
-    resolved: "Answer locked",
-    roundComplete: state.r4?.winner ? `${state.teams[state.r4.winner].name} wins R4` : "Round complete",
-    r4PickWinner: "Master chooses winner",
-    finalReady: "Ready for Final",
-    finalPreview: "PREVIEW",
-    finalCountdown: "FINAL",
-    finalComplete: "FINAL COMPLETE"
-  }[state.stage] || "Waiting");
+    ? "搶答已開始" : `${state.teams[state.activeTeam].name}${state.paused ? " · 已暫停" : ""}` : ({
+    ready: "準備就緒",
+    resolved: "作答已結束",
+    roundComplete: state.r4?.winner ? `${state.teams[state.r4.winner].name}贏得第四回合` : "回合完成",
+    r4PickWinner: "由主持人選出勝方",
+    finalReady: "準備進入終極回合",
+    finalPreview: "預覽",
+    finalCountdown: "終極回合",
+    finalComplete: "終極回合完成"
+  }[state.stage] || "等候中");
   elements.questionClockLabel.textContent = isFinal
-    ? state.stage === "finalPreview" ? "PREVIEW" : "FINAL"
-    : state.lifeline ? `${state.lifeline.type} LIFELINE` : state.round === 4 ? "ANSWER" : "QUESTION";
+    ? state.stage === "finalPreview" ? "預覽" : "終極回合"
+    : state.lifeline ? `${lifelineLabel(state.lifeline.type)} 求助錦囊` : state.round === 4 ? "作答" : "題目";
   const questionRemaining = state.paused
     ? (state.lifeline ? state.pauseRemaining?.lifelineMs : state.pauseRemaining?.questionMs)
     : null;
@@ -160,15 +161,15 @@ function render() {
       ? state.lifeline.deadline == null ? "—" : displaySeconds(state.lifeline.deadline, now)
       : displaySeconds(state.questionDeadline, now) || (state.stage === "question" ? "0" : "—");
   elements.questionNumber.textContent = isFinal ? (state.final?.payout
-    ? `PAYOUT $${state.final.payout.total.toLocaleString("en-US")}`
-    : `JACKPOT $${(state.final?.deadline ? finalRemaining(state.final, now) : state.final?.jackpot || 0).toLocaleString("en-US")}`) : state.currentQuestion
-    ? `QUESTION ${state.questionIndex + 1}`
-    : state.stage === "roundComplete" ? "ROUND COMPLETE" : "READY";
+    ? `獎金 $${state.final.payout.total.toLocaleString("en-US")}`
+    : `獎池 $${(state.final?.deadline ? finalRemaining(state.final, now) : state.final?.jackpot || 0).toLocaleString("en-US")}`) : state.currentQuestion
+    ? `第 ${state.questionIndex + 1} 題`
+    : state.stage === "roundComplete" ? "回合完成" : "準備就緒";
 
   for (const teamId of ["A", "B"]) {
     const team = state.teams[teamId];
     const view = elements.teams[teamId];
-    view.name.textContent = team.name.toUpperCase();
+    view.name.textContent = team.name;
     view.money.textContent = `$${Math.round(team.money).toLocaleString("en-US")}`;
     view.card.classList.toggle("active", state.stage === "question" && state.activeTeam === teamId
       && !(state.round === 4 && state.r4?.phase === "armed"));
@@ -178,7 +179,7 @@ function render() {
         ? state.mainDeadline - now
         : state.mainRemainingMs[teamId];
     view.clock.textContent = displaySeconds(now + remaining, now);
-    view.lifelines.textContent = ["S", "I", "M"].filter(key => team.lifelines[key]).join(" · ") || "None";
+    view.lifelines.textContent = ["S", "I", "M"].filter(key => team.lifelines[key]).map(lifelineLabel).join(" · ") || "沒有";
     $(`team${teamId}Score`).textContent = state.round >= 4 ? String(team.points || 0) : "—";
     const slot = state.playerSlots?.[teamId] || null;
     view.join.classList.toggle("hidden", !!slot || isFinal);
@@ -205,7 +206,7 @@ function render() {
       ? question.image || "" : questionImagePath(question, revealed);
     if (imageSrc) elements.questionImage.src = imageSrc;
     else elements.questionImage.removeAttribute("src");
-    elements.questionImage.alt = `Question ${state.currentQuestion.id}`;
+    elements.questionImage.alt = `題目 ${state.currentQuestion.id}`;
     elements.questionImage.classList.toggle("hidden", !imageSrc);
     elements.questionText.classList.toggle("hidden", !textCard);
     if (textCard) {
@@ -224,7 +225,7 @@ function render() {
     }
     elements.emptyQuestion.classList.add("hidden");
     const answer = isFinal ? (question.items || []).join(" · ") : question.answer || "";
-    elements.answerReveal.textContent = revealed ? `ANSWER: ${answer}` : "";
+    elements.answerReveal.textContent = revealed ? `答案：${answer}` : "";
     elements.answerReveal.classList.toggle("hidden", !revealed);
     elements.choicePanel.replaceChildren();
     if (state.lifeline?.type === "M" && hasChoices(state.currentQuestion)) {
@@ -254,41 +255,41 @@ function render() {
 
   if (state.lifeline) {
     elements.lifelineClock.textContent = state.lifeline.type === "M"
-      ? "Single answer · no timer"
+      ? "只可作答一次 · 不設計時"
       : state.lifeline.deadline == null
-        ? "Awaiting master to start lifeline clock"
+        ? "等候主持人開始錦囊計時"
         : state.paused
-          ? `Lifeline paused: ${displaySeconds(now + (state.pauseRemaining?.lifelineMs || 0), now)}s`
-          : `Lifeline: ${displaySeconds(state.lifeline.deadline, now)}s`;
+          ? `錦囊計時已暫停：${displaySeconds(now + (state.pauseRemaining?.lifelineMs || 0), now)} 秒`
+          : `錦囊計時：${displaySeconds(state.lifeline.deadline, now)} 秒`;
   } else {
     elements.lifelineClock.textContent = "";
   }
   elements.questionStatus.textContent = ({
-    ready: "Waiting for the master to start.",
-    question: `${state.teams[state.activeTeam].name} is playing.`,
-    resolved: state.lastAnswerCorrect ? "Correct — turn passes." : "Question ended — turn passes.",
+    ready: "等候主持人開始。",
+    question: `${state.teams[state.activeTeam].name}正在作答。`,
+    resolved: state.lastAnswerCorrect ? "答對了，輪到另一隊。" : "題目結束，輪到另一隊。",
     roundComplete: state.roundEndReason === "clock"
-      ? `Clock expired. Time bonus: $${state.roundBonus.toLocaleString("en-US")}.`
-      : "Round ended."
+      ? `時間到。時間獎金：$${state.roundBonus.toLocaleString("en-US")}。`
+      : "回合已結束。"
   }[state.stage] || "");
   if (state.round === 4 && state.stage === "question") {
-    elements.questionStatus.textContent = state.r4?.phase === "armed" ? "First buzz wins."
-      : state.r4?.phase === "stealPending" ? `Waiting for master to start ${state.teams[state.activeTeam].name}'s steal.`
-      : state.r4?.phase === "steal" ? `${state.teams[state.activeTeam].name} has the steal.`
-        : `${state.teams[state.activeTeam].name} buzzed first.`;
+    elements.questionStatus.textContent = state.r4?.phase === "armed" ? "先按搶答的隊伍作答。"
+      : state.r4?.phase === "stealPending" ? `等候主持人讓${state.teams[state.activeTeam].name}搶答。`
+      : state.r4?.phase === "steal" ? `由${state.teams[state.activeTeam].name}搶答。`
+        : `${state.teams[state.activeTeam].name}率先搶答。`;
   } else if (isFinal) {
     elements.questionStatus.textContent = state.final?.payout
-      ? `Final payout $${state.final.payout.total.toLocaleString("en-US")} including guarantee $${state.final.payout.guarantee.toLocaleString("en-US")}.`
-      : "Solve all six missing items.";
+      ? `終極回合獎金 $${state.final.payout.total.toLocaleString("en-US")}，包括保證獎金 $${state.final.payout.guarantee.toLocaleString("en-US")}。`
+      : "找出全部六個缺少的項目。";
   }
-  $("finalLabel").textContent = isFinal ? "FINAL ITEMS" : "FINAL ITEMS · RESERVED";
+  $("finalLabel").textContent = isFinal ? "終極回合項目" : "終極回合項目 · 預留";
   document.querySelectorAll("#finalSlots span").forEach((item, index) => {
     const solved = isFinal && (state.final?.solved || []).includes(index);
     item.classList.toggle("solved", solved);
     item.textContent = solved ? state.currentQuestion?.items?.[index] || `${index + 1} ✓` : String(index + 1);
   });
   if (state.lastCommandError) {
-    elements.questionStatus.textContent += ` ${state.lastCommandError}`;
+    elements.questionStatus.textContent += ` ${displayError(state.lastCommandError)}`;
   }
 }
 
@@ -422,8 +423,8 @@ async function start() {
       currentState = snapshot.val();
       if (currentState) preloadImages(currentState.round);
       elements.connection.textContent = currentState?.engineUid === currentAuthUid()
-        ? "Connected · engine running"
-        : "Waiting for master to claim this game screen";
+        ? "已連線 · 遊戲引擎運作中"
+        : "等候主持人接管此遊戲畫面";
       elements.connection.classList.remove("error");
       render();
     }, showError);

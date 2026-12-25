@@ -1,0 +1,111 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import vm from "node:vm";
+import * as engine from "../js/somethings-missing-engine.mjs";
+import * as content from "../js/somethings-missing-content.mjs";
+import * as i18n from "../js/somethings-missing-i18n.mjs";
+
+class Element {
+  constructor() {
+    this.textContent = "";
+    this.dataset = {};
+    this.style = {};
+    this.children = [];
+    this.classList = { add() {}, remove() {}, toggle() {}, contains() { return false; } };
+    this.parentElement = { clientWidth: 100, clientHeight: 100 };
+  }
+  addEventListener() {}
+  replaceChildren(...children) { this.children = children; }
+  append(child) { this.children.push(child); }
+  removeAttribute() {}
+  querySelector() { return null; }
+}
+
+async function page(script, query = "") {
+  const elements = new Map();
+  const get = id => {
+    if (!elements.has(id)) elements.set(id, new Element());
+    return elements.get(id);
+  };
+  const lifelines = ["S", "I", "M"].map(key => Object.assign(new Element(), { dataset: { lifeline: key } }));
+  const items = Array.from({ length: 6 }, (_, index) => Object.assign(new Element(), { dataset: { finalItem: String(index) } }));
+  const slots = Array.from({ length: 6 }, () => new Element());
+  const document = {
+    getElementById: get,
+    createElement: () => new Element(),
+    querySelectorAll: selector => selector === "[data-lifeline]" ? lifelines
+      : selector === "[data-final-item]" ? items : selector === "#finalSlots span" ? slots : []
+  };
+  const source = (await readFile(new URL(`../js/somethings-missing-${script}.js`, import.meta.url), "utf8"))
+    .replace(/import[\s\S]*?from "[^"]+";\r?\n/g, "")
+    .replace(/\nstart\(\);\s*$/, "");
+  const setState = script === "game" ? "currentState = state" : "gameState = state";
+  const context = vm.createContext({
+    ...engine, ...content, ...i18n, document, console, URL, URLSearchParams,
+    window: { location: { search: query, href: "https://example.test/" }, QRious: class {} },
+    ResizeObserver: class { observe() {} },
+    serverNow: () => 1000
+  });
+  vm.runInContext(`${source}\nglobalThis.testRender = state => { ${setState}; render(); };`, context);
+  return { get, render: context.testRender, lifelines };
+}
+
+test("page metadata, titles and lifeline buttons use the requested language and labels", async () => {
+  for (const name of ["somethings-missing.html", "master-somethings-missing.html", "player-somethings-missing.html"]) {
+    const html = await readFile(new URL(`../${name}`, import.meta.url), "utf8");
+    assert.match(html, /<html lang="zh-Hant-HK">/);
+    assert.match(html, /<h1>Something's Missing<\/h1>/);
+    if (name !== "somethings-missing.html") {
+      for (const [key, label] of [["S", "S - SOS"], ["I", "I - ICE"], ["M", "M - MC"]]) {
+        assert.match(html, new RegExp(`data-lifeline="${key}"[^>]*>${label}</button>`));
+      }
+    }
+  }
+});
+
+test("engine errors and round reasons are translated without changing stored messages", () => {
+  assert.equal(i18n.displayError("Master PIN rejected."), "主持人密碼不正確。");
+  assert.equal(i18n.displayError('Command "startQuestion" is not valid in the current game state.'), "目前的遊戲狀態不允許執行此指令。");
+  assert.equal(i18n.displayError("This game has restarted. Scan the current QR code."), "遊戲已重新開始，請掃描目前的 QR 碼。");
+  assert.equal(i18n.displayError(new Error("Could not load question bank (404)")), "未能載入題庫（404）。");
+  assert.equal(i18n.roundEndReason("questionsExhausted"), "題庫已用完");
+});
+
+test("game screen renders localized stages and preserves names and question content", async () => {
+  const ui = await page("game");
+  const state = engine.createInitialState({}, "engine");
+  state.teams.A.name = "Mixed Case 隊";
+  state.playerSlots = { A: {}, B: {} };
+  ui.render(state);
+  assert.equal(ui.get("teamAName").textContent, "Mixed Case 隊");
+  assert.equal(ui.get("roundTitle").textContent, "第 1 回合");
+  assert.equal(ui.get("teamALifelines").textContent, "S - SOS · I - ICE · M - MC");
+  state.round = 4;
+  state.stage = "question";
+  state.r4 = { phase: "armed" };
+  ui.render(state);
+  assert.equal(ui.get("turnLabel").textContent, "搶答已開始");
+  state.round = 5;
+  state.stage = "finalComplete";
+  state.final = { payout: { total: 500, guarantee: 100 }, solved: [] };
+  ui.render(state);
+  assert.match(ui.get("questionStatus").textContent, /終極回合獎金 \$500/);
+});
+
+test("host and player render localized dynamic status", async () => {
+  const host = await page("master");
+  const player = await page("player", "?team=A&epoch=0");
+  const state = engine.createInitialState({}, "engine");
+  state.stage = "roundComplete";
+  state.roundEndReason = "manual";
+  host.render(state);
+  assert.match(host.get("questionSummary").textContent, /主持人結束回合/);
+  state.round = 5;
+  state.stage = "finalReady";
+  state.final = { jackpot: 500, solved: [] };
+  host.render(state);
+  player.render(state);
+  assert.match(host.get("finalSummary").textContent, /獎池：\$500/);
+  assert.match(player.get("playerStatus").textContent, /終極回合/);
+});

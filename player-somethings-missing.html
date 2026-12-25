@@ -1,30 +1,30 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-Hant-HK">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Something's Missing — Player</title>
+  <title>Something's Missing — 玩家</title>
   <link rel="stylesheet" href="css/somethings-missing.css">
 </head>
 <body class="master-screen player-screen">
   <header class="master-header">
     <div>
-      <p class="eyebrow">PLAYER CONTROLS</p>
-      <h1>Something’s Missing</h1>
+      <p class="eyebrow">玩家控制台</p>
+      <h1>Something's Missing</h1>
     </div>
-    <p id="connectionStatus" class="connection">Connecting…</p>
+    <p id="connectionStatus" class="connection">連線中…</p>
   </header>
   <main>
     <section class="control-card">
-      <h2 id="playerTeamHeading">Scan a team QR code</h2>
-      <p id="playerStatus" class="muted" aria-live="polite">Waiting for the game.</p>
-      <button id="buzzButton" class="button danger hidden" disabled>BUZZ</button>
+      <h2 id="playerTeamHeading">掃描隊伍 QR 碼</h2>
+      <p id="playerStatus" class="muted" aria-live="polite">等候遊戲開始。</p>
+      <button id="buzzButton" class="button danger hidden" disabled>搶答</button>
       <div id="playerControls" class="player-controls hidden">
-        <p id="playerPrompt" class="muted">Choose a lifeline when your team is playing.</p>
+        <p id="playerPrompt" class="muted">輪到你的隊伍作答時可選擇求助錦囊。</p>
         <div class="button-grid three">
-          <button data-lifeline="S" class="button secondary" disabled>S · SOS</button>
-          <button data-lifeline="I" class="button secondary" disabled>I · Ice</button>
-          <button data-lifeline="M" class="button secondary" disabled>M · Multiple Choice</button>
+          <button data-lifeline="S" class="button secondary" disabled>S - SOS</button>
+          <button data-lifeline="I" class="button secondary" disabled>I - ICE</button>
+          <button data-lifeline="M" class="button secondary" disabled>M - MC</button>
         </div>
       </div>
     </section>

@@ -1,70 +1,70 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-Hant-HK">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Something's Missing — Game</title>
+  <title>Something's Missing — 遊戲畫面</title>
   <link rel="stylesheet" href="css/somethings-missing.css">
 </head>
 <body class="game-screen">
   <header class="game-header">
     <div>
-      <p class="eyebrow">PARTY EDITION</p>
-      <h1>Something’s Missing</h1>
+      <p class="eyebrow">派對版</p>
+      <h1>Something's Missing</h1>
     </div>
-    <p id="connectionStatus" class="connection">Connecting…</p>
+    <p id="connectionStatus" class="connection">連線中…</p>
   </header>
 
   <main class="game-layout">
-    <aside id="teamA" class="team-panel" aria-label="Team A">
-      <p id="teamAName" class="team-name">TEAM A</p>
+    <aside id="teamA" class="team-panel" aria-label="A 隊">
+      <p id="teamAName" class="team-name">A 隊</p>
       <strong id="teamAMoney" class="money">$0</strong>
-      <p class="team-stat">MAIN CLOCK</p>
+      <p class="team-stat">主計時</p>
       <strong id="teamAClock" class="main-clock">60</strong>
-      <p class="team-stat">LIFELINES</p>
-      <p id="teamALifelines" class="lifeline-status">S · I · M</p>
-      <div class="reserve-slot"><span>R4 SCORE</span><strong id="teamAScore">—</strong></div>
-      <div id="teamAJoin" class="join-slot"><span>SCAN TO JOIN</span><canvas id="teamAQr" width="180" height="180" aria-label="Scan to join Team A"></canvas></div>
+      <p class="team-stat">求助錦囊</p>
+      <p id="teamALifelines" class="lifeline-status">S - SOS · I - ICE · M - MC</p>
+      <div class="reserve-slot"><span>第四回合得分</span><strong id="teamAScore">—</strong></div>
+      <div id="teamAJoin" class="join-slot"><span>掃描加入</span><canvas id="teamAQr" width="180" height="180" aria-label="掃描加入 A 隊"></canvas></div>
     </aside>
 
-    <section class="question-panel" aria-label="Question">
+    <section class="question-panel" aria-label="題目">
       <div class="round-strip">
-        <p id="roundTitle">ROUND 1</p>
-        <strong id="turnLabel">Waiting</strong>
+        <p id="roundTitle">第 1 回合</p>
+        <strong id="turnLabel">等候中</strong>
       </div>
       <div class="question-meta">
-        <span id="questionNumber">READY</span>
+        <span id="questionNumber">準備就緒</span>
         <div class="timer-display">
-          <span id="questionClockLabel">QUESTION</span>
+          <span id="questionClockLabel">題目</span>
           <strong id="questionClock">—</strong>
           <span id="lifelineClock"></span>
         </div>
       </div>
       <p id="questionHints" class="question-hints hidden" aria-live="polite"></p>
       <div class="image-frame">
-        <div id="emptyQuestion" class="empty-question">The next question will appear here</div>
-        <img id="questionImage" class="hidden" alt="Current question image">
+        <div id="emptyQuestion" class="empty-question">下一題將在這裏顯示</div>
+        <img id="questionImage" class="hidden" alt="目前題目圖片">
         <div id="finalOverlays" class="final-overlays" aria-hidden="true"></div>
         <div id="questionText" class="question-text hidden"></div>
         <div id="answerReveal" class="answer-reveal hidden"></div>
       </div>
       <div id="choicePanel" class="choice-panel hidden" aria-live="polite"></div>
-      <p id="questionStatus" class="question-status" aria-live="polite">Waiting for the master to start.</p>
-      <div class="final-reserve" aria-label="Final round items">
-        <span id="finalLabel">FINAL ITEMS</span>
+      <p id="questionStatus" class="question-status" aria-live="polite">等候主持人開始。</p>
+      <div class="final-reserve" aria-label="終極回合項目">
+        <span id="finalLabel">終極回合項目</span>
         <div id="finalSlots" class="final-slots"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span></div>
       </div>
     </section>
 
-    <aside id="teamB" class="team-panel" aria-label="Team B">
-      <p id="teamBName" class="team-name">TEAM B</p>
+    <aside id="teamB" class="team-panel" aria-label="B 隊">
+      <p id="teamBName" class="team-name">B 隊</p>
       <strong id="teamBMoney" class="money">$0</strong>
-      <p class="team-stat">MAIN CLOCK</p>
+      <p class="team-stat">主計時</p>
       <strong id="teamBClock" class="main-clock">60</strong>
-      <p class="team-stat">LIFELINES</p>
-      <p id="teamBLifelines" class="lifeline-status">S · I · M</p>
-      <div class="reserve-slot"><span>R4 SCORE</span><strong id="teamBScore">—</strong></div>
-      <div id="teamBJoin" class="join-slot"><span>SCAN TO JOIN</span><canvas id="teamBQr" width="180" height="180" aria-label="Scan to join Team B"></canvas></div>
+      <p class="team-stat">求助錦囊</p>
+      <p id="teamBLifelines" class="lifeline-status">S - SOS · I - ICE · M - MC</p>
+      <div class="reserve-slot"><span>第四回合得分</span><strong id="teamBScore">—</strong></div>
+      <div id="teamBJoin" class="join-slot"><span>掃描加入</span><canvas id="teamBQr" width="180" height="180" aria-label="掃描加入 B 隊"></canvas></div>
     </aside>
   </main>
   <script src="https://cdn.jsdelivr.net/npm/qrious/dist/qrious.min.js"></script>

@@ -1,6 +1,7 @@
 import { authReady, serverNow, submitMasterCommand, subscribeToEngineCandidate, subscribeToEngineClaimResult, subscribeToState } from "./somethings-missing-firebase.mjs";
 import { displaySeconds, finalRemaining, hasChoices, refreshCurrentQuestion } from "./somethings-missing-engine.mjs";
 import { enableWakeLock } from "./somethings-missing-wake-lock.mjs";
+import { displayError, lifelineLabel, roundEndReason } from "./somethings-missing-i18n.mjs";
 
 const $ = id => document.getElementById(id);
 const pinInput = $("pinInput");
@@ -79,10 +80,10 @@ function updateButtons() {
     || gameState.lifeline.deadline != null;
   $("lifelineSelectionStatus").textContent = gameState?.lifeline
     ? gameState.lifeline.type === "M"
-      ? "Multiple Choice selected: no countdown; master judges one answer."
+      ? "已選擇 M - MC：不設倒數，由主持人判斷一次作答。"
       : gameState.lifeline.deadline == null
-        ? `${gameState.lifeline.type} selected: clocks are paused. Start its 30-second clock when ready.`
-        : `${gameState.lifeline.type} clock is running.`
+        ? `已選擇 ${lifelineLabel(gameState.lifeline.type)}：計時已暫停。準備好後請開始 30 秒錦囊計時。`
+        : `${lifelineLabel(gameState.lifeline.type)} 計時中。`
     : "";
   $("r4WinnerControls").classList.toggle("hidden", gameState?.stage !== "r4PickWinner");
   $("pickWinnerA").disabled = $("pickWinnerB").disabled = !unlocked || gameState?.stage !== "r4PickWinner";
@@ -90,7 +91,7 @@ function updateButtons() {
   $("startFinal").disabled = !unlocked || gameState?.stage !== "finalReady";
   document.querySelectorAll("[data-final-item]").forEach(button => {
     const index = Number(button.dataset.finalItem);
-    button.textContent = gameState?.currentQuestion?.items?.[index] || `Item ${index + 1}`;
+    button.textContent = gameState?.currentQuestion?.items?.[index] || `項目 ${index + 1}`;
     button.disabled = !unlocked || !["finalPreview", "finalCountdown"].includes(gameState?.stage)
       || (gameState?.final?.solved || []).includes(index);
   });
@@ -100,32 +101,32 @@ function render() {
   if (!gameState) return;
   const teamA = gameState.teams.A;
   const teamB = gameState.teams.B;
-  $("roundHeading").textContent = gameState.round === 5 ? "Final" : `Round ${gameState.round}`;
+  $("roundHeading").textContent = gameState.round === 5 ? "終極回合" : `第 ${gameState.round} 回合`;
   $("activeTeamLabel").textContent = gameState.teams[gameState.activeTeam].name;
   $("questionSummary").textContent = gameState.currentQuestion
-    ? `${gameState.currentQuestion.id}: ${gameState.currentQuestion.answer || (gameState.currentQuestion.items || []).join(", ")}${gameState.paused ? " · CLOCKS PAUSED" : ""}`
-    : gameState.stage === "roundComplete" ? `Round ended (${gameState.roundEndReason}).` : "No question running";
+    ? `${gameState.currentQuestion.id}: ${gameState.currentQuestion.answer || (gameState.currentQuestion.items || []).join(", ")}${gameState.paused ? " · 計時已暫停" : ""}`
+    : gameState.stage === "roundComplete" ? `回合已結束（${roundEndReason(gameState.roundEndReason)}）。` : "目前沒有進行中的題目";
   const question = gameState.round <= 4 ? gameState.currentQuestion : null;
   const correctChoice = Number.isInteger(question?.correctChoice) ? question.correctChoice
     : question?.choices?.findIndex(choice => choice.trim().toLocaleLowerCase() === question.answer?.trim().toLocaleLowerCase());
   $("currentChoices").textContent = hasChoices(question)
-    ? `Choices: ${question.choices.map((choice, index) => `${String.fromCharCode(65 + index)}. ${choice}${index === correctChoice ? " ✓" : ""}`).join(" · ")}${correctChoice < 0 || correctChoice > 2 ? " · Correct option not specified" : ""}`
+    ? `選項：${question.choices.map((choice, index) => `${String.fromCharCode(65 + index)}. ${choice}${index === correctChoice ? " ✓" : ""}`).join(" · ")}${correctChoice < 0 || correctChoice > 2 ? " · 未指定正確選項" : ""}`
     : "";
   const nextIndex = gameState.questionIndex + (gameState.currentQuestion ? 1 : 0);
   const next = gameState.round <= 4 && !["roundComplete", "r4PickWinner"].includes(gameState.stage)
     ? questionBank[String(gameState.round)]?.[nextIndex] : null;
-  $("nextAnswer").textContent = next ? `Next: ${next.id} — ${next.answer}` : "";
+  $("nextAnswer").textContent = next ? `下一題：${next.id} — ${next.answer}` : "";
   const slots = gameState.playerSlots || {};
-  const slotA = slots.A ? "claimed" : "empty";
-  const slotB = slots.B ? "claimed" : "empty";
-  $("teamSummary").textContent = `${teamA.name}: $${teamA.money.toLocaleString("en-US")} · ${teamB.name}: $${teamB.money.toLocaleString("en-US")} · Player slots: A ${slotA}, B ${slotB}`;
+  const slotA = slots.A ? "已佔用" : "空置";
+  const slotB = slots.B ? "已佔用" : "空置";
+  $("teamSummary").textContent = `${teamA.name}: $${teamA.money.toLocaleString("en-US")} · ${teamB.name}: $${teamB.money.toLocaleString("en-US")} · 玩家位置：A 隊${slotA}，B 隊${slotB}`;
   const now = serverNow();
   if (gameState.final) {
     const f = gameState.final;
     const remaining = f.payout ? f.payout.total : f.deadline ? finalRemaining(f, now) : f.jackpot;
     $("finalSummary").textContent = f.payout
-      ? `Final payout: $${remaining.toLocaleString("en-US")} (includes $${f.payout.guarantee.toLocaleString("en-US")} guarantee)`
-      : `Jackpot: $${remaining.toLocaleString("en-US")} · solved ${(f.solved || []).length}/6`;
+      ? `終極回合獎金：$${remaining.toLocaleString("en-US")}（包括保證獎金 $${f.payout.guarantee.toLocaleString("en-US")}）`
+      : `獎池：$${remaining.toLocaleString("en-US")} · 已解答 ${(f.solved || []).length}/6`;
   }
   const activeClock = gameState.paused
     ? gameState.pauseRemaining?.mainMs ?? gameState.mainRemainingMs[gameState.activeTeam]
@@ -135,30 +136,30 @@ function render() {
     ? activeClock : gameState.mainRemainingMs.A;
   const clockB = gameState.activeTeam === "B" && gameState.stage === "question"
     ? activeClock : gameState.mainRemainingMs.B;
-  $("clockSummary").textContent = `Main clocks — ${teamA.name}: ${displaySeconds(
+  $("clockSummary").textContent = `主計時 — ${teamA.name}: ${displaySeconds(
     now + clockA, now
-  )}s · ${teamB.name}: ${displaySeconds(
+  )} 秒 · ${teamB.name}: ${displaySeconds(
     now + clockB, now
-  )}s`;
+  )} 秒`;
   if (!gameState.lifeline) {
-    $("lifelineSummary").textContent = "No lifeline running";
+    $("lifelineSummary").textContent = "沒有使用中的求助錦囊";
   } else if (gameState.lifeline.type === "M") {
-    $("lifelineSummary").textContent = "M lifeline (no timer)";
+    $("lifelineSummary").textContent = "M - MC（不設計時）";
   } else if (gameState.paused && gameState.pauseRemaining?.lifelineMs != null) {
-    $("lifelineSummary").textContent = `Paused ${gameState.lifeline.type} lifeline (${displaySeconds(now + gameState.pauseRemaining.lifelineMs, now)}s)`;
+    $("lifelineSummary").textContent = `${lifelineLabel(gameState.lifeline.type)} 已暫停（${displaySeconds(now + gameState.pauseRemaining.lifelineMs, now)} 秒）`;
   } else if (gameState.lifeline.deadline == null) {
-    $("lifelineSummary").textContent = `${gameState.lifeline.type} lifeline awaiting start`;
+    $("lifelineSummary").textContent = `${lifelineLabel(gameState.lifeline.type)} 等候開始計時`;
   } else {
-    $("lifelineSummary").textContent = `${gameState.lifeline.type} lifeline (${displaySeconds(gameState.lifeline.deadline, now)}s)`;
+    $("lifelineSummary").textContent = `${lifelineLabel(gameState.lifeline.type)}（${displaySeconds(gameState.lifeline.deadline, now)} 秒）`;
   }
-  if (gameState.masterPinHash && !authorized()) setStatus("PIN required to control the game.", true);
-  else if (!gameState.masterPinHash) setStatus("Enter a PIN and save setup to initialize the game.");
+  if (gameState.masterPinHash && !authorized()) setStatus("須輸入密碼才能控制遊戲。", true);
+  else if (!gameState.masterPinHash) setStatus("請輸入密碼並儲存設定，以初始化遊戲。");
   updateButtons();
 }
 
 async function send(type, details = {}) {
   if (!authorized() && !(type === "setup" && gameState && !gameState.masterPinHash && currentPinHash)) {
-    setStatus("Enter the correct master PIN first.", true);
+    setStatus("請先輸入正確的主持人密碼。", true);
     return;
   }
   busy = true;
@@ -168,11 +169,11 @@ async function send(type, details = {}) {
       ? { questionKey: gameState.r4?.questionKey, r4Phase: gameState.r4?.phase } : {};
     await submitMasterCommand({ type, ...details, ...r4Attempt, gameId: gameState.gameId || "legacy" }, currentPinHash, key => {
       pendingCommandKey = key;
-      setStatus("Command queued; waiting for the game engine.");
+      setStatus("指令已排隊，等候遊戲引擎處理。");
     });
   } catch (error) {
     console.error("Master command failed:", error);
-    setStatus(`Command failed: ${error.message || error}`, true);
+    setStatus(`指令執行失敗：${displayError(error)}`, true);
   } finally {
     busy = false;
     updateButtons();
@@ -182,20 +183,20 @@ async function send(type, details = {}) {
 pinInput.addEventListener("input", async () => {
   currentPinHash = pinInput.value ? await hashPin(pinInput.value) : null;
   if (gameState?.masterPinHash && currentPinHash !== gameState.masterPinHash) {
-    setStatus("PIN does not match.", true);
+    setStatus("密碼不正確。", true);
   } else {
-    setStatus(gameState?.masterPinHash ? "PIN accepted for this page." : "PIN will be set when setup is saved.");
+    setStatus(gameState?.masterPinHash ? "此頁面已驗證密碼。" : "儲存設定時將設定密碼。");
   }
   updateButtons();
 });
 
 saveSetup.addEventListener("click", async () => {
   if (!pinInput.value) {
-    setStatus("Enter a master PIN.", true);
+    setStatus("請輸入主持人密碼。", true);
     return;
   }
   if (gameState?.masterPinHash && currentPinHash !== gameState.masterPinHash) {
-    setStatus("PIN does not match.", true);
+    setStatus("密碼不正確。", true);
     return;
   }
   await send("setup", {
@@ -229,7 +230,7 @@ $("subtractMoney").addEventListener("click", () => send("adjustMoney", {
 $("claimEngine").addEventListener("click", () => send("claimEngine", { engineUid: candidateUid }));
 $("newGame").addEventListener("click", () => {
   if (!authorized() || busy) return;
-  if (window.confirm("Start a new game? Scores, rounds and lifelines will reset. The PIN and player slots will stay.")) {
+  if (window.confirm("開始新遊戲？分數、回合及求助錦囊將會重設，密碼及玩家位置則會保留。")) {
     void send("newGame");
   }
 });
@@ -258,38 +259,38 @@ async function start() {
     subscribeToEngineCandidate(snapshot => {
       candidateUid = snapshot.val()?.uid || null;
       $("engineCandidateStatus").textContent = candidateUid && candidateUid !== gameState?.engineUid
-        ? "A new game screen is waiting for takeover." : "No new game screen waiting.";
+        ? "有新遊戲畫面等候接管。" : "沒有等候接管的新遊戲畫面。";
       updateButtons();
-    }, error => setStatus(`Engine candidate error: ${error.message}`, true));
+    }, error => setStatus(`遊戲畫面接管錯誤：${displayError(error)}`, true));
     subscribeToEngineClaimResult(snapshot => {
       const result = snapshot.val();
       if (!result || result.key !== pendingCommandKey) return;
-      setStatus(result.accepted ? "New game screen claimed." : result.error || "Engine claim rejected.", !result.accepted);
+      setStatus(result.accepted ? "已接管新遊戲畫面。" : result.error ? displayError(result.error) : "接管遊戲畫面的請求被拒絕。", !result.accepted);
       pendingCommandKey = null;
-    }, error => setStatus(`Engine claim error: ${error.message}`, true));
+    }, error => setStatus(`接管遊戲畫面失敗：${displayError(error)}`, true));
     subscribeToState(snapshot => {
       gameState = refreshCurrentQuestion(snapshot.val(), questionBank);
       if (!gameState) {
-        setStatus("Waiting for the game screen to initialize state.");
+        setStatus("等候遊戲畫面初始化。");
         return;
       }
-      $("connectionStatus").textContent = "Connected";
+      $("connectionStatus").textContent = "已連線";
       render();
       if (pendingCommandKey && gameState?.lastCommandKey === pendingCommandKey) {
         setStatus(gameState.lastCommandAccepted
-          ? "Command applied by the game engine."
-          : gameState.lastCommandError || "Command rejected by the game engine.", !gameState.lastCommandAccepted);
+          ? "遊戲引擎已執行指令。"
+          : gameState.lastCommandError ? displayError(gameState.lastCommandError) : "遊戲引擎拒絕了指令。", !gameState.lastCommandAccepted);
         pendingCommandKey = null;
       }
     }, error => {
       console.error("Master state subscription failed:", error);
-      $("connectionStatus").textContent = `Connection error: ${error.message}`;
+      $("connectionStatus").textContent = `連線錯誤：${displayError(error)}`;
     });
     window.setInterval(render, 250);
   } catch (error) {
     console.error("Master sign-in failed:", error);
-    $("connectionStatus").textContent = `Sign-in failed: ${error.message || error}`;
-    setStatus("Firebase sign-in failed. Check the connection and try again.", true);
+    $("connectionStatus").textContent = `登入或載入失敗：${displayError(error)}`;
+    setStatus("未能登入或載入遊戲資料，請檢查連線並重試。", true);
   }
 }
 
