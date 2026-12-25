@@ -1,7 +1,7 @@
 import { advanceTime, createInitialState, displaySeconds, applyBuzz, applyCommand, applyPlayerCommand, commandMatchesGame, finalRemaining, hasChoices, refreshCurrentQuestion } from "./somethings-missing-engine.mjs";
 import { cardParts, finalOverlays, imagePathsForRound, questionHints, questionImagePath, questionJudgement, revealAllowed } from "./somethings-missing-content.mjs";
 import { displayError, lifelineLabel } from "./somethings-missing-i18n.mjs";
-import { themePresentation } from "./somethings-missing-themes.mjs";
+import { THEME_CYCLE_MS, themeIntroActive, themePresentation } from "./somethings-missing-themes.mjs";
 import {
   authReady,
   announceEngineCandidate,
@@ -54,6 +54,17 @@ const qrCodes = { A: null, B: null };
 let preloadedRound = null;
 let preloadedImages = [];
 let overlayQuestionKey = null;
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+function renderTheme(state, now) {
+  const presentation = themePresentation(state, now, reducedMotion.matches);
+  const theme = presentation?.label;
+  const emptyText = theme || "下一題將在這裏顯示";
+  if (elements.emptyQuestion.textContent !== emptyText) elements.emptyQuestion.textContent = emptyText;
+  elements.emptyQuestion.classList.toggle("round-theme", !!theme);
+  elements.emptyQuestion.classList.toggle("theme-spinning", !!presentation?.spinning);
+  elements.emptyQuestion.setAttribute("aria-live", presentation?.spinning ? "off" : "polite");
+}
 
 function positionOverlays() {
   const image = elements.questionImage;
@@ -265,8 +276,6 @@ function render() {
     $("answerRow").classList.toggle("hidden", !judgement && elements.answerReveal.classList.contains("hidden"));
     renderFinalOverlays(state);
   } else {
-    const presentation = themePresentation(state, now);
-    const theme = presentation?.label;
     elements.questionImage.removeAttribute("src");
     elements.questionImage.classList.add("hidden");
     elements.finalOverlays.replaceChildren();
@@ -277,11 +286,7 @@ function render() {
     delete elements.questionText.dataset.fitKey;
     elements.questionHints.textContent = "";
     elements.questionHints.classList.add("hidden");
-    const emptyText = theme || "下一題將在這裏顯示";
-    if (elements.emptyQuestion.textContent !== emptyText) elements.emptyQuestion.textContent = emptyText;
-    elements.emptyQuestion.classList.toggle("round-theme", !!theme);
-    elements.emptyQuestion.classList.toggle("theme-spinning", !!presentation?.spinning);
-    elements.emptyQuestion.setAttribute("aria-live", presentation?.spinning ? "off" : "polite");
+    renderTheme(state, now);
     elements.emptyQuestion.classList.remove("hidden");
     elements.answerReveal.classList.add("hidden");
     elements.choicePanel.replaceChildren();
@@ -369,6 +374,10 @@ async function processCommand(snapshot) {
     subscribeCommands();
     subscribePlayerCommands();
     subscribeBuzz();
+    window.setInterval(() => {
+      const now = serverNow();
+      if (themeIntroActive(currentState, now)) renderTheme(currentState, now);
+    }, THEME_CYCLE_MS);
     return;
   }
   if (state.engineUid !== currentAuthUid()) return;

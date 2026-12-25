@@ -70,3 +70,24 @@ test("late start delivery uses event time and legacy or active phases never spin
   delete late.themeIntro;
   assert.equal(themePresentation(late, 1500).spinning, false);
 });
+
+test("dummy themes cycle every 50ms for five seconds and reduced motion avoids rapid changes", () => {
+  const state = createInitialState(bank);
+  state.themeIntro = { round: 1, startedAt: 1000, seed: 7 };
+  const first = themePresentation(state, 1000).label;
+  assert.equal(themePresentation(state, 1049).label, first);
+  assert.notEqual(themePresentation(state, 1050).label, first);
+  let changes = 0;
+  let previous = first;
+  for (let at = 1050; at < 6000; at += 50) {
+    const current = themePresentation(state, at);
+    if (current.label !== previous) changes++;
+    assert.equal(current.spinning, true);
+    assert.deepEqual(current, themePresentation(JSON.parse(JSON.stringify(state)), at));
+    previous = current.label;
+    assert.deepEqual(themePresentation(state, at, true), { label: "飲品／食品", spinning: true });
+  }
+  assert.equal(changes, 99);
+  assert.deepEqual(themePresentation(state, 6000), { label: "飲品／食品", spinning: false });
+  assert.deepEqual(themePresentation(state, 6000, true), { label: "飲品／食品", spinning: false });
+});

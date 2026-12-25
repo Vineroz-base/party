@@ -1,4 +1,5 @@
 export const THEME_ROULETTE_MS = 5000;
+export const THEME_CYCLE_MS = 50;
 
 const themes = {
   1: "飲品／食品",
@@ -16,12 +17,13 @@ export function themeIntroActive(state, now) {
     && (state.stage === "finalReady" || state.stage === "ready" && state.questionIndex === 0 && !state.currentQuestion);
 }
 
-export function themePresentation(state, now) {
+export function themePresentation(state, now, reducedMotion = false) {
   const beforeRound = state?.round === 5 ? state.stage === "finalReady"
     : state?.stage === "ready" && state.questionIndex === 0 && !state.currentQuestion;
   if (!beforeRound) return null;
   if (!themeIntroActive(state, now)) return { label: themes[state.round], spinning: false };
-  const step = Math.floor(Math.max(0, now - state.themeIntro.startedAt) / 400);
+  if (reducedMotion) return { label: themes[state.round], spinning: true };
+  const step = Math.floor(Math.max(0, now - state.themeIntro.startedAt) / THEME_CYCLE_MS);
   const seed = state.themeIntro.seed || 0;
   const index = (seed + step * 7) % dummyThemes.length;
   return { label: dummyThemes[index], spinning: true };

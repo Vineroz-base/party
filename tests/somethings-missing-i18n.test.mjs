@@ -57,7 +57,7 @@ async function page(script, query = "", bank = {}) {
   const setState = script === "game" ? "currentState = state" : "gameState = state";
   const context = vm.createContext({
     ...engine, ...content, ...i18n, ...themes, document, console, URL, URLSearchParams, testBank: bank,
-    window: { innerWidth: 1920, location: { search: query, href: "https://example.test/" }, QRious: class {}, getComputedStyle: () => ({ fontSize: "100px" }) },
+    window: { innerWidth: 1920, location: { search: query, href: "https://example.test/" }, QRious: class {}, getComputedStyle: () => ({ fontSize: "100px" }), matchMedia: () => ({ matches: false }) },
     ResizeObserver: class { observe() {} },
     serverNow: () => 1000
   });
