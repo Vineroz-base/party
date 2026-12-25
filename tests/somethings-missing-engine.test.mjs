@@ -15,6 +15,7 @@ import {
   finalPayout,
   finalDurationMs,
   finalRemaining,
+  refreshCurrentQuestion,
   transferR4LeaderAmount,
   wholeSeconds
 } from "../js/somethings-missing-engine.mjs";
@@ -47,6 +48,54 @@ function bankWithChoices() {
     "1": [{ id: "r1-q01", image: "q.svg", answer: "answer", choices: ["A", "B", "C"] }]
   };
 }
+
+test("live bank refresh replaces a snapshot question without changing game progress", () => {
+  const state = startQuestion(setupGame());
+  state.currentQuestion = {
+    ...state.currentQuestion,
+    image: "r1-q01-placeholder.svg",
+    answer: "placeholder",
+    artist: "",
+    song: ""
+  };
+  state.revealed = false;
+  const latest = {
+    "1": [{
+      id: "r1-q01",
+      type: "text",
+      text: "猜＿＿",
+      image: "r1-q01-real.jpg",
+      revealImage: "r1-q01-orig.jpg",
+      answer: "real",
+      artist: "陳奕迅",
+      song: "單車",
+      choices: []
+    }]
+  };
+  refreshCurrentQuestion(state, latest);
+  assert.equal(state.currentQuestion.image, "r1-q01-real.jpg");
+  assert.equal(state.currentQuestion.answer, "real");
+  assert.equal(state.currentQuestion.artist, "陳奕迅");
+  assert.equal(state.currentQuestion.song, "單車");
+  assert.equal(state.stage, "question");
+  assert.equal(state.questionIndex, 0);
+
+  state.currentQuestion = { id: "different", answer: "keep", image: "keep.jpg" };
+  refreshCurrentQuestion(state, latest);
+  assert.equal(state.currentQuestion.answer, "keep");
+
+  const staleState = startQuestion(setupGame(), 0);
+  staleState.currentQuestion = { ...staleState.currentQuestion, choices: [] };
+  const choicesBank = bankWithChoices();
+  const refreshedCommandState = applyCommand(
+    staleState,
+    { type: "useLifeline", pinHash, lifeline: "M", requestedAt: 1_000 },
+    1_000,
+    choicesBank
+  );
+  assert.equal(refreshedCommandState.lastCommandAccepted, true);
+  assert.equal(refreshedCommandState.currentQuestion.choices.length, 3);
+});
 
 test("round scoring values and remaining-second floor are correct", () => {
   assert.equal(correctAnswerPrize(1), 300);

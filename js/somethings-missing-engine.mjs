@@ -567,11 +567,22 @@ export function hasChoices(question) {
     && question.choices.every(choice => typeof choice === "string" && choice.trim().length > 0);
 }
 
+export function refreshCurrentQuestion(state, questions = {}) {
+  if (!state?.currentQuestion) return state;
+  const latest = state.round === 5
+    ? questions.final
+    : (questions[String(state.round)] || [])[state.questionIndex];
+  if (!latest || latest.id !== state.currentQuestion.id) return state;
+  state.currentQuestion = clone(latest);
+  return state;
+}
+
 export function applyCommand(input, command, now, questions = {}) {
   if (!commandMatchesGame(input, command)) {
     return { ...clone(input), lastCommandAccepted: false, lastCommandError: "Command belongs to a previous game.", updatedAt: now };
   }
   const state = advanceTime(input, command.requestedAt ?? now);
+  refreshCurrentQuestion(state, questions);
   let pinWasSet = false;
   if (!state.masterPinHash) {
     if (command.type !== "setup" || !command.pinHash) {
@@ -619,6 +630,7 @@ export function applyCommand(input, command, now, questions = {}) {
 export function applyPlayerCommand(input, command, now, questions = {}) {
   const requestedAt = command.requestedAt ?? now;
   const state = commandMatchesGame(input, command) ? advanceTime(input, requestedAt) : clone(input);
+  refreshCurrentQuestion(state, questions);
   state.playerSlots ||= { A: null, B: null };
   state.playerSlotEpoch ||= { A: 0, B: 0 };
   const team = command.team;

@@ -1,5 +1,5 @@
 import { authReady, currentAuthUid, submitBuzz, submitPlayerCommand, subscribeToState } from "./somethings-missing-firebase.mjs";
-import { hasChoices } from "./somethings-missing-engine.mjs";
+import { hasChoices, refreshCurrentQuestion } from "./somethings-missing-engine.mjs";
 import { enableWakeLock } from "./somethings-missing-wake-lock.mjs";
 
 const $ = id => document.getElementById(id);
@@ -21,6 +21,7 @@ let completedMessage = null;
 let busy = false;
 let buzzPending = false;
 let buzzMessage = "";
+let questionBank = {};
 
 function setStatus(message, isError = false) {
   status.textContent = message;
@@ -191,13 +192,17 @@ async function start() {
     return;
   }
   try {
+    const response = await fetch("questions/questions.json", { cache: "no-store" });
+    if (!response.ok) throw new Error(`Could not load question bank (${response.status})`);
+    const bank = await response.json();
+    questionBank = { ...bank.rounds, final: bank.final };
     await authReady;
     uid = currentAuthUid();
     connection.textContent = "Connected";
     subscribeToState(snapshot => {
       const previousKey = gameState?.r4?.questionKey;
       const previousGameId = gameState ? gameState.gameId || "legacy" : null;
-      gameState = snapshot.val();
+      gameState = refreshCurrentQuestion(snapshot.val(), questionBank);
       if (previousGameId !== null && previousGameId !== (gameState?.gameId || "legacy")) {
         pendingCommandKey = null;
         completedMessage = null;

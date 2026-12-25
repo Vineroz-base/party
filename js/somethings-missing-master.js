@@ -1,5 +1,5 @@
 import { authReady, serverNow, submitMasterCommand, subscribeToEngineCandidate, subscribeToEngineClaimResult, subscribeToState } from "./somethings-missing-firebase.mjs";
-import { displaySeconds, finalRemaining, hasChoices } from "./somethings-missing-engine.mjs";
+import { displaySeconds, finalRemaining, hasChoices, refreshCurrentQuestion } from "./somethings-missing-engine.mjs";
 import { enableWakeLock } from "./somethings-missing-wake-lock.mjs";
 
 const $ = id => document.getElementById(id);
@@ -251,7 +251,7 @@ startLifelineClock.addEventListener("click", () => send("startLifelineClock"));
 async function start() {
   try {
     enableWakeLock();
-    const response = await fetch("questions/questions.json");
+    const response = await fetch("questions/questions.json", { cache: "no-store" });
     if (!response.ok) throw new Error(`Could not load question bank (${response.status})`);
     questionBank = (await response.json()).rounds;
     await authReady;
@@ -268,7 +268,7 @@ async function start() {
       pendingCommandKey = null;
     }, error => setStatus(`Engine claim error: ${error.message}`, true));
     subscribeToState(snapshot => {
-      gameState = snapshot.val();
+      gameState = refreshCurrentQuestion(snapshot.val(), questionBank);
       if (!gameState) {
         setStatus("Waiting for the game screen to initialize state.");
         return;

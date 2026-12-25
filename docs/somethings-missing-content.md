@@ -48,6 +48,8 @@ The top level has `schemaVersion: 1`, a `rounds` object keyed by `"1"` through `
 - `artist` and `song`: optional R3 hints. If present, the game shows a compact `歌手：… ｜ 歌曲：…` line above the R3 question card. Missing hints are valid and do not affect other rounds.
 - Keep each round array in the order questions should be played.
 
+When a game page, master page or player page reloads, it refreshes the current in-progress question from the latest bank by matching the round, question index and stable question ID. This does not reset money, clocks, lifelines, slots or completed questions. The live RTDB state is not deliberately migrated or deleted; a normal refresh is the safe way to pick up corrected question images or hints in an already-started game.
+
 R4 uses the same question fields as R1–R3. Its answer and reveal image remain hidden after the first failure until the steal ends. Add as many R4 questions as desired for sudden death; if they run out, the master chooses the winner. The Final `items` array must contain exactly six nonempty answer strings in button order. Optional `itemRevealImages` contains six corresponding paths (or empty strings), displayed as overlays as each item is solved and all displayed at the end. Use transparent PNG or WebP images with the same canvas dimensions and alignment as the base image; overlays are scaled to the base's displayed rectangle. Legacy Final content with a single `revealImage` and no `itemRevealImages` still swaps that image at the end. A text Final must contain six `＿＿` blanks, filled in item order, and cannot use item overlays.
 
 ## Import from Excel or CSV

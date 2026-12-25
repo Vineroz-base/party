@@ -1,4 +1,4 @@
-import { advanceTime, createInitialState, displaySeconds, applyBuzz, applyCommand, applyPlayerCommand, commandMatchesGame, finalRemaining, hasChoices } from "./somethings-missing-engine.mjs";
+import { advanceTime, createInitialState, displaySeconds, applyBuzz, applyCommand, applyPlayerCommand, commandMatchesGame, finalRemaining, hasChoices, refreshCurrentQuestion } from "./somethings-missing-engine.mjs";
 import { cardParts, finalOverlays, imagePathsForRound, questionHints, questionImagePath, revealAllowed } from "./somethings-missing-content.mjs";
 import {
   authReady,
@@ -131,7 +131,7 @@ function enqueue(task) {
 function render() {
   if (!currentState) return;
   const now = serverNow();
-  const state = currentState;
+  const state = refreshCurrentQuestion(currentState, questions);
   const isFinal = state.round === 5;
   elements.roundTitle.textContent = isFinal ? "FINAL" : `ROUND ${state.round}`;
   elements.turnLabel.textContent = state.stage === "question" ? state.round === 4 && state.r4?.phase === "armed"
@@ -293,7 +293,7 @@ function render() {
 }
 
 async function loadQuestions() {
-  const response = await fetch("questions/questions.json");
+  const response = await fetch("questions/questions.json", { cache: "no-store" });
   if (!response.ok) throw new Error(`Could not load question bank (${response.status})`);
   const data = await response.json();
   if (data.schemaVersion !== 1 || !data.rounds) throw new Error("Unsupported question bank format");
