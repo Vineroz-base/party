@@ -1,6 +1,6 @@
 import { advanceTime, createInitialState, displaySeconds, applyBuzz, applyCommand, applyPlayerCommand, commandMatchesGame, finalRemaining, hasChoices, refreshCurrentQuestion } from "./somethings-missing-engine.mjs";
 import { cardParts, finalOverlays, imagePathsForRound, questionHints, questionImagePath, questionJudgement, revealAllowed } from "./somethings-missing-content.mjs";
-import { displayError, formatPoints, lifelineLabel } from "./somethings-missing-i18n.mjs";
+import { displayError, formatJackpotCountdown, formatPoints, lifelineLabel } from "./somethings-missing-i18n.mjs";
 import { THEME_CYCLE_MS, themeIntroActive, themePresentation } from "./somethings-missing-themes.mjs";
 import {
   authReady,
@@ -158,6 +158,7 @@ function render() {
   $("questionTimer").classList.toggle("active", timerVisible);
   $("r4ScorePanel").classList.toggle("hidden", state.round !== 4);
   $("finalReserve").classList.toggle("hidden", !isFinal);
+  elements.questionNumber.classList.toggle("final-jackpot", isFinal);
   elements.roundTitle.textContent = isFinal ? "終極回合" : `第 ${state.round} 回合`;
   elements.turnLabel.textContent = state.stage === "question" ? state.round === 4 && state.r4?.phase === "armed"
     ? "搶答已開始" : state.round === 4 && state.r4?.phase === "stealPending"
@@ -186,8 +187,8 @@ function render() {
       ? state.lifeline.deadline == null ? "—" : displaySeconds(state.lifeline.deadline, now)
       : displaySeconds(state.questionDeadline, now) || (state.stage === "question" ? "0" : "—");
   elements.questionNumber.textContent = isFinal ? (state.final?.payout
-    ? `獎金 ${formatPoints(state.final.payout.total)} 分`
-    : `獎池 ${formatPoints(state.final?.deadline ? finalRemaining(state.final, now) : state.final?.jackpot || 0)} 分`) : state.currentQuestion
+    ? `獎分 ${formatPoints(state.final.payout.total)} 分`
+    : `獎池 ${formatJackpotCountdown(state.final?.deadline ? finalRemaining(state.final, now) : state.final?.jackpot || 0)} 分`) : state.currentQuestion
     ? `第 ${state.questionIndex + 1} 題`
     : state.stage === "roundComplete" ? "回合完成" : "準備就緒";
 

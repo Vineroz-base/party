@@ -1,7 +1,7 @@
 import { authReady, serverNow, submitMasterCommand, subscribeToEngineCandidate, subscribeToEngineClaimResult, subscribeToState } from "./somethings-missing-firebase.mjs";
 import { canStartRound1, displaySeconds, finalRemaining, hasChoices, questionAt, refreshCurrentQuestion } from "./somethings-missing-engine.mjs";
 import { enableWakeLock } from "./somethings-missing-wake-lock.mjs";
-import { displayError, formatPoints, POINT_VALUE, lifelineLabel, roundEndReason } from "./somethings-missing-i18n.mjs";
+import { displayError, formatJackpotCountdown, formatPoints, POINT_VALUE, lifelineLabel, roundEndReason } from "./somethings-missing-i18n.mjs";
 import { themeIntroActive } from "./somethings-missing-themes.mjs";
 
 const $ = id => document.getElementById(id);
@@ -127,7 +127,7 @@ function render() {
     const remaining = f.payout ? f.payout.total : f.deadline ? finalRemaining(f, now) : f.jackpot;
     $("finalSummary").textContent = f.payout
       ? `終極回合獎分：${formatPoints(remaining)} 分（包括保證獎分 ${formatPoints(f.payout.guarantee)} 分）`
-      : `獎池：${formatPoints(remaining)} 分 · 已解答 ${(f.solved || []).length}/6`;
+      : `獎池：${formatJackpotCountdown(remaining)} 分 · 已解答 ${(f.solved || []).length}/6`;
   }
   const activeClock = gameState.paused
     ? gameState.pauseRemaining?.mainMs ?? gameState.mainRemainingMs[gameState.activeTeam]

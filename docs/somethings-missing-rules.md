@@ -89,14 +89,14 @@
 The answer, filled text and reveal image stay hidden after the first failed answer and throughout the pending and active steal. They appear only after a correct answer or when the steal ends.
 
 **R4 result:**
-- **Leader amount** = the money of the team that led after R3.
-- R4 winner **receives the leader amount** in addition to its own money. If the R3 leader also wins R4, its money doubles.
+- **Leader amount** = the points of the team that led after R3.
+- R4 winner **receives the leader amount** in addition to its own points. If the R3 leader also wins R4, its points double.
 - If tied after R3, the leader amount = that tied amount.
 - R4 winner advances to the Final.
 
 ## 7. Final — Jackpot
 
-- **Jackpot** = Team A money + Team B money after R4.
+- **Jackpot** = Team A points + Team B points after R4.
 - Finalist team is guaranteed **10% of the Jackpot** regardless of outcome.
 - Any 2 players from the finalist team look at the big screen and shout answers. No phones are needed.
 - One image with **6 missing items**. Master page shows **6 buttons**; master taps each one when it is answered correctly (any order, unlimited guesses).
@@ -112,7 +112,7 @@ The answer, filled text and reveal image stay hidden after the first failed answ
 
 **Flow:**
 1. Master starts the Final → **10 s preview** (answers already accepted; Jackpot does not drain).
-2. Countdown starts → displayed Jackpot **drains linearly to 0** over the countdown.
+2. Countdown starts → displayed Jackpot **drains linearly to 0** over the countdown, rounded to the nearest whole point on the game and master screens. This display rounding does not change the payout calculation.
 3. All 6 correct before preview ends → award the full Jackpot plus the 10% guarantee.
 4. All 6 correct during the countdown → the drain stops and the finalist wins the remaining amount plus the 10% guarantee.
 5. Time runs out before all 6 are correct → Final prize 0, plus the 10% guarantee. Amounts are computed in whole dollars (rounded to the nearest dollar) and shown in points, up to two decimals.
@@ -124,16 +124,16 @@ The answer, filled text and reveal image stay hidden after the first failed answ
 - Lifelines: start lifeline clock; in R4, select a lifeline on behalf of the buzzing team.
 - Clocks: pause/resume (emergency).
 - Round: End round (override), advance to the next round.
-- **Undo last money change** (including its points and lifeline effects), only before **Next**; time is not restored and the question does not reopen.
-- Manual money adjustment ±.
-- **New game** requires the PIN and confirmation; it resets progress, money, scores and lifelines while retaining team settings, PIN and connected player slots.
+- **Undo last score change** (including its R4 score and lifeline effects), only before **Next**; time is not restored and the question does not reopen.
+- Manual points adjustment ±.
+- **New game** requires the PIN and confirmation; it resets progress, points, R4 scores and lifelines while retaining team settings, PIN and connected player slots.
 - Repeated identical commands within one second are ignored; distinct item buttons remain usable.
 - The master sees the current answer, choices with the correct option marked, and the next answer. Game and player pages do not display answers before reveal.
 
 ## 9. Game Page Display (minimum)
 
 - On a 16:9 screen, team A is on the left, the question image is centred at the largest fitting size, and team B is on the right. The question timer or active lifeline clock is above the image. Layout scales to fit without page scrolling.
-- Sides: team name, money, main clock, remaining lifelines (S/I/M), active-turn highlight, join QR when the slot is empty.
+- Sides: team name, points, main clock, remaining lifelines (S/I/M), active-turn highlight, join QR when the slot is empty.
 - Reserve side-panel space for the R4 scoreboard (0–3) and centre space for the Final's six item slots (M3).
 - R4: scoreboard and buzz-winner highlight.
 - Final: six slots ticking off, live draining Jackpot, countdown.

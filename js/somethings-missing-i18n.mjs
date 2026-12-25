@@ -4,6 +4,10 @@ export function formatPoints(amount) {
   return (amount / POINT_VALUE).toLocaleString("en-US", { maximumFractionDigits: 2 });
 }
 
+export function formatJackpotCountdown(amount) {
+  return Math.round(amount / POINT_VALUE).toLocaleString("en-US");
+}
+
 const errors = {
   "Command belongs to a previous game.": "指令屬於上一局遊戲。",
   "A master PIN must be set before using controls.": "使用控制台前須先設定主持人密碼。",

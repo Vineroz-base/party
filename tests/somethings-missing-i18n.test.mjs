@@ -121,6 +121,7 @@ test("game screen renders localized stages and preserves names and question cont
   ui.render(state);
   assert.equal(ui.get("teamAName").textContent, "Mixed Case 隊");
   assert.equal(ui.get("roundTitle").textContent, "第 1 回合");
+  assert.equal(ui.get("questionNumber").classList.contains("final-jackpot"), false);
   assert.equal(ui.get("teamALifelines").children[0].attributes["aria-label"], "S - SOS（可用）");
   state.round = 4;
   state.stage = "question";
@@ -131,7 +132,12 @@ test("game screen renders localized stages and preserves names and question cont
   state.stage = "finalComplete";
   state.final = { payout: { total: 500, guarantee: 100 }, solved: [] };
   ui.render(state);
+  assert.equal(ui.get("questionNumber").classList.contains("final-jackpot"), true);
   assert.match(ui.get("questionStatus").textContent, /終極回合獎分 5 分/);
+  state.round = 1;
+  state.stage = "ready";
+  ui.render(state);
+  assert.equal(ui.get("questionNumber").classList.contains("final-jackpot"), false);
 });
 
 test("the game card shows each theme only before its round starts", async () => {
@@ -400,6 +406,33 @@ test("host and player render localized dynamic status", async () => {
   player.render(state);
   assert.match(host.get("finalSummary").textContent, /獎池：5 分/);
   assert.match(player.get("playerStatus").textContent, /終極回合/);
+});
+
+test("game and host show whole-point jackpot countdowns without rounding the payout", async () => {
+  const game = await page("game");
+  const host = await page("master");
+  const state = engine.createInitialState({}, "engine");
+  state.round = 5;
+  state.stage = "finalPreview";
+  state.final = { jackpot: 1099, solved: [] };
+  game.render(state);
+  host.render(state);
+  assert.equal(game.get("questionNumber").textContent, "獎池 11 分");
+  assert.match(host.get("finalSummary").textContent, /^獎池：11 分/);
+
+  state.final = { jackpot: 1099, solved: [], previewDeadline: 0, deadline: 2000, durationMs: 2000 };
+  game.render(state);
+  host.render(state);
+  assert.equal(game.get("questionNumber").textContent, "獎池 6 分");
+  assert.match(host.get("finalSummary").textContent, /^獎池：6 分/);
+  assert.equal(engine.finalRemaining(state.final, 1000), 550);
+
+  state.stage = "finalComplete";
+  state.final.payout = { total: 655, guarantee: 105 };
+  game.render(state);
+  host.render(state);
+  assert.equal(game.get("questionNumber").textContent, "獎分 6.55 分");
+  assert.match(host.get("finalSummary").textContent, /6\.55 分（包括保證獎分 1\.05 分）/);
 });
 
 test("localized host preview follows saved round order before and after snapshot recovery", async () => {

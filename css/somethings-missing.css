@@ -129,6 +129,7 @@ h1 { margin-bottom: var(--space-0); font-size: var(--font-size-title); }
 .round-strip p { margin: var(--space-0); color: var(--color-muted); font-size: var(--font-size-eyebrow); font-weight: var(--font-weight-heavy); letter-spacing: var(--letter-spacing-medium); }
 .round-strip strong { color: var(--color-accent); font-size: var(--font-size-panel-title); }
 .question-meta { display: flex; min-height: 0; align-items: center; justify-content: space-between; gap: var(--space-3); color: var(--color-accent); font-size: var(--font-size-eyebrow); font-weight: var(--font-weight-heavy); letter-spacing: var(--letter-spacing-tight); }
+.question-meta .final-jackpot { width: 100%; font-size: clamp(18px, min(3vw, 5vh), 44px); line-height: 1.1; text-align: center; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .center-display { text-align: center; }
 .timer-display { display: flex; align-items: center; justify-content: center; gap: var(--space-3); }
 .timer-display strong { color: var(--color-text); font-size: var(--font-size-question); font-variant-numeric: tabular-nums; line-height: 1; }
