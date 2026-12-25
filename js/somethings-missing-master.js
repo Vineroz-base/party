@@ -15,7 +15,6 @@ const controls = {
   wrongAnswer: $("wrongAnswer"),
   nextQuestion: $("nextQuestion"),
   pauseClocks: $("pauseClocks"),
-  resumeClocks: $("resumeClocks"),
   endRound: $("endRound"),
   nextRound: $("nextRound")
 };
@@ -47,19 +46,23 @@ function updateButtons() {
   saveSetup.disabled = busy || !gameState || !pinInput.value || (!!gameState.masterPinHash && !authorized());
   $("newGame").disabled = !unlocked;
   controls.startQuestion.classList.toggle("hidden", gameState?.stage !== "ready");
-  controls.nextQuestion.classList.toggle("hidden", gameState?.stage !== "resolved");
   const introActive = themeIntroActive(gameState, serverNow());
   const firstRoundWaiting = canStartRound1(gameState);
   controls.startRound.classList.toggle("hidden", !firstRoundWaiting);
   controls.startRound.disabled = !unlocked || !firstRoundWaiting;
   controls.startQuestion.disabled = !unlocked || gameState?.stage !== "ready" || gameState?.round >= 5 || introActive || firstRoundWaiting;
   const canJudge = gameState?.stage === "question" && (gameState.round !== 4 || ["answer", "steal"].includes(gameState.r4?.phase));
-  $("startSteal").disabled = !unlocked || gameState?.stage !== "question" || gameState?.paused || gameState?.r4?.phase !== "stealPending";
+  const stealRelevant = gameState?.round === 4 && gameState?.stage === "question" && gameState?.r4?.phase === "stealPending";
+  $("startSteal").classList.toggle("hidden", !stealRelevant);
+  $("startSteal").disabled = !unlocked || !stealRelevant || gameState?.paused;
+  const wrongRelevant = canJudge && (gameState.round === 4 || !!gameState.lifeline);
+  controls.wrongAnswer.classList.toggle("hidden", !wrongRelevant);
   controls.correctAnswer.disabled = !unlocked || !canJudge;
-  controls.wrongAnswer.disabled = !unlocked || !canJudge;
+  controls.wrongAnswer.disabled = !unlocked || !wrongRelevant;
   controls.nextQuestion.disabled = !unlocked || gameState?.stage !== "resolved";
-  controls.pauseClocks.disabled = !unlocked || gameState?.stage !== "question" || gameState?.paused;
-  controls.resumeClocks.disabled = !unlocked || gameState?.stage !== "question" || !gameState?.paused;
+  controls.pauseClocks.disabled = !unlocked || gameState?.stage !== "question";
+  controls.pauseClocks.textContent = gameState?.paused ? "繼續計時" : "暫停計時";
+  controls.pauseClocks.setAttribute("aria-pressed", String(!!gameState?.paused));
   controls.endRound.disabled = !unlocked || gameState?.round >= 4 || !["ready", "question", "resolved"].includes(gameState?.stage);
   controls.nextRound.disabled = !unlocked || gameState?.stage !== "roundComplete" || gameState?.round >= 5;
   $("claimEngine").disabled = !unlocked || !gameState?.masterPinHash || !candidateUid || candidateUid === gameState?.engineUid;
@@ -212,11 +215,11 @@ for (const [id, type] of [
   ["correctAnswer", "judgeCorrect"],
   ["wrongAnswer", "judgeWrong"],
   ["nextQuestion", "nextQuestion"],
-  ["pauseClocks", "pause"],
-  ["resumeClocks", "resume"],
   ["endRound", "endRound"],
   ["nextRound", "nextRound"]
 ]) controls[id].addEventListener("click", () => send(type));
+
+controls.pauseClocks.addEventListener("click", () => send(gameState?.paused ? "resume" : "pause"));
 
 $("adjustAmount").addEventListener("input", updateButtons);
 $("addMoney").addEventListener("click", () => send("adjustMoney", {

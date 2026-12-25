@@ -153,6 +153,8 @@ h1 { margin-bottom: var(--space-0); font-size: var(--font-size-title); }
 .empty-question.round-theme { color: var(--color-accent); font-size: clamp(32px, 5vw, 96px); font-weight: var(--font-weight-heavy); overflow-wrap: anywhere; }
 .empty-question.theme-spinning { color: var(--color-text); }
 .answer-row { display: flex; align-items: center; justify-content: center; gap: var(--space-4); }
+.answer-row.reserved { height: clamp(56px, 6vw, 112px); }
+.answer-row.reserved .answer-reveal { max-height: 100%; overflow-y: auto; }
 .answer-reveal { flex: 1; min-width: 0; padding: var(--space-3) var(--space-5); background: var(--color-answer); border: var(--border-panel) solid var(--color-text); border-radius: var(--radius-small); color: var(--color-answer-text); font-size: var(--font-size-choice); font-weight: var(--font-weight-heavy); text-align: center; overflow-wrap: anywhere; }
 .question-judgement { font-size: clamp(56px, 6vw, 112px); line-height: 1; }
 .choice-panel { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
@@ -206,6 +208,11 @@ h1 { margin-bottom: var(--space-0); font-size: var(--font-size-title); }
 .master-console #startFinal { width: 100%; margin-bottom: 8px; }
 .master-console .section-heading { min-width: 0; }
 .master-console .active-team-pill { min-width: 0; overflow-wrap: anywhere; }
+.master-console .round-secondary-actions { margin-top: var(--space-3); }
+.master-console .lifeline-controls .button-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.master-console .round-clock-actions { margin-top: var(--space-5); padding-top: var(--space-4); border-top: var(--border-thin) solid var(--color-line); }
+.master-console .round-clock-actions .button { width: 100%; }
+.master-console #moneyControls .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
 @media (max-aspect-ratio: 4 / 3) {
   :root { --game-column-side: 18vw; --space-gap: clamp(4px, .6vw, 10px); --space-panel: clamp(6px, .7vw, 12px); }

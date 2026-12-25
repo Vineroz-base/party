@@ -146,6 +146,9 @@ function render() {
   const now = serverNow();
   const state = refreshCurrentQuestion(currentState, questions);
   const isFinal = state.round === 5;
+  const answerRow = $("answerRow");
+  answerRow.classList.toggle("reserved", !isFinal);
+  if (!isFinal) answerRow.classList.remove("hidden");
   const timerVisible = state.stage === "question" && (state.round !== 4 || ["answer", "steal"].includes(state.r4?.phase))
     || ["finalPreview", "finalCountdown"].includes(state.stage);
   const timer = $("questionTimer");
@@ -306,7 +309,7 @@ function render() {
   $("questionJudgement").textContent = judgement === "correct" ? "✅" : judgement === "wrong" ? "❌" : "";
   $("questionJudgement").setAttribute("aria-label", judgement === "correct" ? "答對" : "答錯或時間到");
   $("questionJudgement").classList.toggle("hidden", !judgement);
-  $("answerRow").classList.toggle("hidden", !judgement && elements.answerReveal.classList.contains("hidden"));
+  answerRow.classList.toggle("hidden", isFinal && !judgement && elements.answerReveal.classList.contains("hidden"));
 
   if (state.lifeline) {
     elements.lifelineClock.textContent = state.lifeline.type === "M"

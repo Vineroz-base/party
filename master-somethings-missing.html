@@ -21,24 +21,24 @@
         <h2 id="roundHeading">第 1 回合</h2>
         <span id="activeTeamLabel" class="active-team-pill">A 隊</span>
       </div>
-      <div class="button-grid">
+      <div class="button-grid round-primary-actions">
+        <button id="correctAnswer" class="button success" disabled>✅ 答對</button>
+        <button id="nextQuestion" class="button secondary" disabled>下一題</button>
+      </div>
+      <div class="button-grid round-secondary-actions">
         <button id="startRound" class="button primary hidden" disabled>開始第 1 回合</button>
         <button id="startQuestion" class="button primary" disabled>開始題目</button>
-        <button id="correctAnswer" class="button success" disabled>✅ 答對</button>
-        <button id="wrongAnswer" class="button danger" disabled>❌ 結束／答錯</button>
-        <button id="startSteal" class="button primary" disabled>開始搶答</button>
-        <button id="nextQuestion" class="button secondary" disabled>下一題</button>
-        <button id="pauseClocks" class="button secondary" disabled>暫停計時</button>
-        <button id="resumeClocks" class="button secondary" disabled>繼續計時</button>
+        <button id="wrongAnswer" class="button danger hidden" disabled>❌ 結束／答錯</button>
+        <button id="startSteal" class="button primary hidden" disabled>開始搶答</button>
         <button id="endRound" class="button danger" disabled>結束回合</button>
         <button id="nextRound" class="button primary" disabled>開始下一回合</button>
       </div>
       <div class="lifeline-controls">
         <h3>求助錦囊</h3>
         <div class="button-grid three">
-          <button data-lifeline="S" class="button secondary" disabled>S - SOS</button>
-          <button data-lifeline="I" class="button secondary" disabled>I - ICE</button>
-          <button data-lifeline="M" class="button secondary" disabled>M - MC</button>
+          <button data-lifeline="S" class="button secondary" aria-label="S - SOS" disabled>S</button>
+          <button data-lifeline="I" class="button secondary" aria-label="I - ICE" disabled>I</button>
+          <button data-lifeline="M" class="button secondary" aria-label="M - MC" disabled>M</button>
         </div>
         <button id="startLifelineClock" class="button primary" disabled>開始錦囊計時</button>
         <p id="lifelineSelectionStatus" class="muted" aria-live="polite"></p>
@@ -63,6 +63,9 @@
           <button data-final-item="4" class="button secondary" disabled>項目 5</button>
           <button data-final-item="5" class="button secondary" disabled>項目 6</button>
         </div>
+      </div>
+      <div class="round-clock-actions">
+        <button id="pauseClocks" class="button secondary" aria-pressed="false" disabled>暫停計時</button>
       </div>
     </section>
 

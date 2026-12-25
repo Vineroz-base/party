@@ -60,6 +60,8 @@ The player page uses the team's red or blue background across the phone viewport
 
 The master panels are ordered as round controls (including contextual R4 winner/Final controls), compact game settings, points adjustment, player release, and live status. Explanatory paragraphs are omitted; required input labels, clock-selection feedback, validation/errors and the New game confirmation remain. Reveal answer and undo-last-score-change buttons are no longer exposed on the master page; their underlying engine commands are unchanged.
 
+The round panel keeps Correct and Next question on its top row. Wrong is shown only during R1–R3 lifelines or an R4 answer/steal; Start steal appears only while R4 waits for the host to start a steal. A single pause/resume toggle sits last in the panel. S/I/M lifeline buttons stay on one row, and points-adjustment fields remain in two columns on phones as well as larger screens.
+
 ## Import from Excel or CSV
 
 Start with `questions/questions-template.csv`. Required columns, in order: `id,round,type,image,revealImage,text,answer,choiceA,choiceB,choiceC,correctChoice`. Optional R3 hint columns `artist,song` may be appended. Existing CSVs with only the required columns remain valid. Save from Excel as **CSV UTF-8**; direct `.xlsx` import is not supported. UTF-8 BOM, quoted commas, line breaks and Chinese text are supported. Run from the repository root with Python 3.9+:

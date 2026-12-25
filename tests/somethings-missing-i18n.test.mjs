@@ -92,7 +92,7 @@ test("page metadata, titles and lifeline buttons use the requested language and 
     assert.match(html, /<h1>Something's Missing<\/h1>/);
     if (name === "master-somethings-missing.html") {
       for (const [key, label] of [["S", "S - SOS"], ["I", "I - ICE"], ["M", "M - MC"]]) {
-        assert.match(html, new RegExp(`data-lifeline="${key}"[^>]*>${label}</button>`));
+        assert.match(html, new RegExp(`data-lifeline="${key}"[^>]*aria-label="${label}"[^>]*>${key}</button>`));
       }
     }
     if (name === "player-somethings-missing.html") {
@@ -213,7 +213,8 @@ test("game center, lifeline cards and answer row follow active and revealed stat
   assert.equal(ui.get("r4ScorePanel").classList.contains("hidden"), true);
   assert.equal(ui.get("teamALifelines").children[0].classList.contains("used"), true);
   assert.equal(ui.get("teamALifelines").children[0].attributes["aria-disabled"], "true");
-  assert.equal(ui.get("answerRow").classList.contains("hidden"), true);
+  assert.equal(ui.get("answerRow").classList.contains("hidden"), false);
+  assert.equal(ui.get("answerRow").classList.contains("reserved"), true);
   state.stage = "resolved";
   state.revealed = true;
   state.lastAnswerCorrect = true;
@@ -221,6 +222,11 @@ test("game center, lifeline cards and answer row follow active and revealed stat
   assert.equal(ui.get("questionTimer").classList.contains("hidden"), true);
   assert.equal(ui.get("questionJudgement").textContent, "✅");
   assert.equal(ui.get("answerReveal").classList.contains("hidden"), false);
+  state.lastAnswerCorrect = false;
+  ui.render(state);
+  assert.equal(ui.get("questionJudgement").textContent, "❌");
+  assert.equal(ui.get("answerRow").classList.contains("hidden"), false);
+  state.lastAnswerCorrect = true;
   state.round = 3;
   ui.render(state);
   assert.equal(ui.get("answerReveal").classList.contains("hidden"), true);
@@ -235,10 +241,17 @@ test("game center, lifeline cards and answer row follow active and revealed stat
   state.r4.phase = "answer";
   ui.render(state);
   assert.equal(ui.get("questionTimer").classList.contains("hidden"), false);
+  state.stage = "resolved";
+  ui.render(state);
+  assert.equal(ui.get("answerRow").classList.contains("reserved"), true);
+  assert.equal(ui.get("answerReveal").classList.contains("hidden"), false);
   state.round = 5;
   state.final = { jackpot: 500, solved: [] };
+  state.revealed = false;
   ui.render(state);
   assert.equal(ui.get("r4ScorePanel").classList.contains("hidden"), true);
+  assert.equal(ui.get("answerRow").classList.contains("reserved"), false);
+  assert.equal(ui.get("answerRow").classList.contains("hidden"), true);
 });
 
 test("question timer follows the active team, inactive dimming ends with countdown, and Final slots stay hidden", async () => {
@@ -290,7 +303,8 @@ test("new game and round transitions clear judgments and show get-ready before m
   ui.render(state);
   assert.equal(ui.get("emptyQuestion").textContent, "準備開始");
   assert.equal(ui.get("questionJudgement").textContent, "");
-  assert.equal(ui.get("answerRow").classList.contains("hidden"), true);
+  assert.equal(ui.get("answerRow").classList.contains("hidden"), false);
+  assert.equal(ui.get("answerRow").classList.contains("reserved"), true);
   state = engine.applyCommand(state, { type: "startRound", gameId: "new", pinHash: "pin", requestedAt: 1000 }, 1000, {});
   ui.render(JSON.parse(JSON.stringify(state)));
   assert.equal(ui.get("emptyQuestion").classList.contains("theme-spinning"), true);
@@ -298,7 +312,7 @@ test("new game and round transitions clear judgments and show get-ready before m
   state.round = 2;
   state.themeIntro = { round: 2, startedAt: 1000, seed: 7 };
   ui.render(state);
-  assert.equal(ui.get("answerRow").classList.contains("hidden"), true);
+  assert.equal(ui.get("answerRow").classList.contains("hidden"), false);
   state.round = 5;
   state.stage = "finalReady";
   state.currentQuestion = { id: "final", items: [] };
@@ -616,6 +630,51 @@ test("master panels follow the requested order and removed controls are absent f
   assert.equal(ui.get("startRound").disabled, true);
 });
 
+test("master shows wrong and steal controls only for relevant answer phases", async () => {
+  const ui = await page("master");
+  const state = engine.createInitialState({}, "engine");
+  state.masterPinHash = "pin";
+  state.stage = "question";
+  for (const round of [1, 2, 3]) {
+    state.round = round;
+    state.lifeline = null;
+    ui.render(state, true);
+    assert.equal(ui.get("wrongAnswer").classList.contains("hidden"), true);
+    assert.equal(ui.get("wrongAnswer").disabled, true);
+    assert.equal(ui.get("startSteal").classList.contains("hidden"), true);
+    assert.equal(ui.get("nextQuestion").classList.contains("hidden"), false);
+    assert.equal(ui.get("nextQuestion").disabled, true);
+    for (const type of ["S", "I", "M"]) {
+      state.lifeline = { type, deadline: type === "M" ? null : 5000 };
+      ui.render(state, true);
+      assert.equal(ui.get("wrongAnswer").classList.contains("hidden"), false);
+      assert.equal(ui.get("wrongAnswer").disabled, false);
+    }
+  }
+  state.round = 4;
+  state.lifeline = null;
+  for (const phase of ["armed", "answer", "stealPending", "steal"]) {
+    state.r4 = { phase };
+    ui.render(state, true);
+    assert.equal(ui.get("wrongAnswer").classList.contains("hidden"), !["answer", "steal"].includes(phase));
+    assert.equal(ui.get("startSteal").classList.contains("hidden"), phase !== "stealPending");
+    if (phase === "stealPending") {
+      assert.equal(ui.get("startSteal").disabled, false);
+      state.paused = true;
+      ui.render(state, true);
+      assert.equal(ui.get("startSteal").disabled, true);
+      state.paused = false;
+    }
+  }
+  state.stage = "resolved";
+  ui.render(state, true);
+  assert.equal(ui.get("wrongAnswer").classList.contains("hidden"), true);
+  assert.equal(ui.get("startSteal").classList.contains("hidden"), true);
+  assert.equal(ui.get("nextQuestion").disabled, false);
+  assert.equal(ui.get("pauseClocks").disabled, true);
+  assert.equal(ui.get("resumeClocks"), null);
+});
+
 test("reordered master preserves setup, money, release, confirmation and round controls", async () => {
   const ui = await page("master");
   const state = engine.createInitialState({}, "engine");
@@ -651,15 +710,23 @@ test("reordered master preserves setup, money, release, confirmation and round c
   assert.equal(ui.get("correctAnswer").disabled, false);
   await ui.get("correctAnswer").click();
   assert.equal(ui.commands.at(-1).type, "judgeCorrect");
+  state.lifeline = { type: "M", deadline: null };
+  ui.render(state, true);
   await ui.get("wrongAnswer").click();
   assert.equal(ui.commands.at(-1).type, "judgeWrong");
   await ui.get("pauseClocks").click();
   assert.equal(ui.commands.at(-1).type, "pause");
   state.paused = true;
   ui.render(state, true);
-  await ui.get("resumeClocks").click();
+  assert.equal(ui.get("pauseClocks").textContent, "繼續計時");
+  assert.equal(ui.get("pauseClocks").attributes["aria-pressed"], "true");
+  await ui.get("pauseClocks").click();
   assert.equal(ui.commands.at(-1).type, "resume");
   state.paused = false;
+  state.lifeline = null;
+  ui.render(state, true);
+  assert.equal(ui.get("pauseClocks").textContent, "暫停計時");
+  assert.equal(ui.get("pauseClocks").attributes["aria-pressed"], "false");
   state.round = 4;
   state.r4 = { phase: "stealPending", questionKey: "r4" };
   ui.render(state, true);
