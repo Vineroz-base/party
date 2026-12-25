@@ -1,5 +1,5 @@
 import { advanceTime, createInitialState, displaySeconds, applyBuzz, applyCommand, applyPlayerCommand, commandMatchesGame, finalRemaining, hasChoices, refreshCurrentQuestion } from "./somethings-missing-engine.mjs";
-import { cardParts, finalOverlays, imagePathsForRound, questionHints, questionImagePath, revealAllowed } from "./somethings-missing-content.mjs";
+import { cardParts, finalOverlays, imagePathsForRound, questionHints, questionImagePath, questionJudgement, revealAllowed } from "./somethings-missing-content.mjs";
 import { displayError, lifelineLabel } from "./somethings-missing-i18n.mjs";
 import { themePresentation } from "./somethings-missing-themes.mjs";
 import {
@@ -106,10 +106,10 @@ function preloadImages(round) {
   preloadedImages = imagePathsForRound(questions, round).map(src => { const image = new Image(); image.src = src; return image; });
 }
 
-function fitCard(card) {
+function fitCard(card, maxSize = 256) {
   const frame = card.parentElement;
   let low = 1;
-  let high = Math.min(256, frame.clientHeight);
+  let high = Math.min(Math.floor(maxSize), frame.clientHeight);
   while (low < high) {
     const size = Math.ceil((low + high) / 2);
     card.style.fontSize = `${size}px`;
@@ -135,6 +135,11 @@ function render() {
   const now = serverNow();
   const state = refreshCurrentQuestion(currentState, questions);
   const isFinal = state.round === 5;
+  const timerVisible = state.stage === "question" && (state.round !== 4 || ["answer", "steal"].includes(state.r4?.phase))
+    || ["finalPreview", "finalCountdown"].includes(state.stage);
+  $("questionTimer").classList.toggle("hidden", !timerVisible);
+  $("questionTimer").classList.toggle("active", timerVisible && state.round !== 4);
+  $("r4ScorePanel").classList.toggle("hidden", state.round !== 4);
   elements.roundTitle.textContent = isFinal ? "終極回合" : `第 ${state.round} 回合`;
   elements.turnLabel.textContent = state.stage === "question" ? state.round === 4 && state.r4?.phase === "armed"
     ? "搶答已開始" : `${state.teams[state.activeTeam].name}${state.paused ? " · 已暫停" : ""}` : ({
@@ -180,8 +185,14 @@ function render() {
         ? state.mainDeadline - now
         : state.mainRemainingMs[teamId];
     view.clock.textContent = displaySeconds(now + remaining, now);
-    view.lifelines.textContent = ["S", "I", "M"].filter(key => team.lifelines[key]).map(lifelineLabel).join(" · ") || "沒有";
+    for (const card of view.lifelines.querySelectorAll("[data-lifeline]")) {
+      const used = !team.lifelines[card.dataset.lifeline];
+      card.classList.toggle("used", used);
+      card.setAttribute("aria-disabled", String(used));
+      card.setAttribute("aria-label", `${lifelineLabel(card.dataset.lifeline)}${used ? "（已使用）" : "（可用）"}`);
+    }
     $(`team${teamId}Score`).textContent = state.round >= 4 ? String(team.points || 0) : "—";
+    $(`team${teamId}ScoreName`).textContent = team.name;
     const slot = state.playerSlots?.[teamId] || null;
     view.join.classList.toggle("hidden", !!slot || isFinal);
     if (!slot && !isFinal) {
@@ -213,21 +224,29 @@ function render() {
     if (textCard) {
       const parts = cardParts(question, revealed, isFinal);
       const frame = elements.questionText.parentElement;
-      const fitKey = JSON.stringify([parts, frame.clientWidth, frame.clientHeight]);
+      let maxTextSize = timerVisible && state.round !== 4
+        ? parseFloat(window.getComputedStyle($("questionClock")).fontSize) * 0.85 : 256;
+      const hintMaxSize = Math.min(72, Math.max(28, window.innerWidth * 0.035));
+      if (hints) maxTextSize = Math.min(maxTextSize, hintMaxSize / 0.8);
+      const fitKey = JSON.stringify([parts, frame.clientWidth, frame.clientHeight, maxTextSize]);
       if (elements.questionText.dataset.fitKey !== fitKey) {
         elements.questionText.replaceChildren(...parts.map(part => {
           const node = document.createElement(part.answer ? "mark" : "span");
           node.textContent = part.text;
           return node;
         }));
-        fitCard(elements.questionText);
+        fitCard(elements.questionText, maxTextSize);
         elements.questionText.dataset.fitKey = fitKey;
+      }
+      if (hints) {
+        const lyricSize = parseFloat(elements.questionText.style.fontSize);
+        elements.questionHints.style.fontSize = `${Math.min(hintMaxSize, lyricSize * 0.8, frame.clientWidth / Math.max(1, [...hints].length) * 1.8)}px`;
       }
     }
     elements.emptyQuestion.classList.add("hidden");
     const answer = isFinal ? (question.items || []).join(" · ") : question.answer || "";
     elements.answerReveal.textContent = revealed ? `答案：${answer}` : "";
-    elements.answerReveal.classList.toggle("hidden", !revealed);
+    elements.answerReveal.classList.toggle("hidden", !revealed || state.round === 3);
     elements.choicePanel.replaceChildren();
     if (state.lifeline?.type === "M" && hasChoices(state.currentQuestion)) {
       state.currentQuestion.choices.forEach((choice, index) => {
@@ -239,6 +258,11 @@ function render() {
     } else {
       elements.choicePanel.classList.add("hidden");
     }
+    const judgement = questionJudgement(state);
+    $("questionJudgement").textContent = judgement === "correct" ? "✅" : judgement === "wrong" ? "❌" : "";
+    $("questionJudgement").setAttribute("aria-label", judgement === "correct" ? "答對" : "答錯或時間到");
+    $("questionJudgement").classList.toggle("hidden", !judgement);
+    $("answerRow").classList.toggle("hidden", !judgement && elements.answerReveal.classList.contains("hidden"));
     renderFinalOverlays(state);
   } else {
     const presentation = themePresentation(state, now);

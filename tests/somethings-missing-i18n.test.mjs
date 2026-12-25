@@ -13,6 +13,7 @@ class Element {
     this.dataset = {};
     this.style = {};
     this.children = [];
+    this.attributes = {};
     const classes = new Set();
     this.classList = {
       add: name => classes.add(name),
@@ -26,14 +27,19 @@ class Element {
   replaceChildren(...children) { this.children = children; }
   append(child) { this.children.push(child); }
   removeAttribute() {}
-  setAttribute() {}
+  setAttribute(name, value) { this.attributes[name] = value; }
   querySelector() { return null; }
+  querySelectorAll() { return this.children; }
 }
 
 async function page(script, query = "", bank = {}) {
   const elements = new Map();
   const get = id => {
-    if (!elements.has(id)) elements.set(id, new Element());
+    if (!elements.has(id)) {
+      const element = new Element();
+      if (/^team[AB]Lifelines$/.test(id)) element.children = ["S", "I", "M"].map(lifeline => Object.assign(new Element(), { dataset: { lifeline } }));
+      elements.set(id, element);
+    }
     return elements.get(id);
   };
   const lifelines = ["S", "I", "M"].map(key => Object.assign(new Element(), { dataset: { lifeline: key } }));
@@ -51,7 +57,7 @@ async function page(script, query = "", bank = {}) {
   const setState = script === "game" ? "currentState = state" : "gameState = state";
   const context = vm.createContext({
     ...engine, ...content, ...i18n, ...themes, document, console, URL, URLSearchParams, testBank: bank,
-    window: { location: { search: query, href: "https://example.test/" }, QRious: class {} },
+    window: { innerWidth: 1920, location: { search: query, href: "https://example.test/" }, QRious: class {}, getComputedStyle: () => ({ fontSize: "100px" }) },
     ResizeObserver: class { observe() {} },
     serverNow: () => 1000
   });
@@ -90,7 +96,7 @@ test("game screen renders localized stages and preserves names and question cont
   ui.render(state);
   assert.equal(ui.get("teamAName").textContent, "Mixed Case 隊");
   assert.equal(ui.get("roundTitle").textContent, "第 1 回合");
-  assert.equal(ui.get("teamALifelines").textContent, "S - SOS · I - ICE · M - MC");
+  assert.equal(ui.get("teamALifelines").children[0].attributes["aria-label"], "S - SOS（可用）");
   state.round = 4;
   state.stage = "question";
   state.r4 = { phase: "armed" };
@@ -160,6 +166,46 @@ test("roulette render uses saved elapsed time and restores the fixed card and ho
   assert.equal(ui.get("emptyQuestion").textContent, "飲品／食品");
   assert.equal(ui.get("emptyQuestion").classList.contains("theme-spinning"), false);
   assert.equal(host.get("startQuestion").disabled, false);
+});
+
+test("game center, lifeline cards and answer row follow active and revealed states", async () => {
+  const ui = await page("game");
+  const state = engine.createInitialState({}, "engine");
+  state.playerSlots = { A: {}, B: {} };
+  state.currentQuestion = { id: "q", image: "q.svg", answer: "答案" };
+  state.stage = "question";
+  state.teams.A.lifelines.S = false;
+  ui.render(state);
+  assert.equal(ui.get("questionTimer").classList.contains("active"), true);
+  assert.equal(ui.get("r4ScorePanel").classList.contains("hidden"), true);
+  assert.equal(ui.get("teamALifelines").children[0].classList.contains("used"), true);
+  assert.equal(ui.get("teamALifelines").children[0].attributes["aria-disabled"], "true");
+  assert.equal(ui.get("answerRow").classList.contains("hidden"), true);
+  state.stage = "resolved";
+  state.revealed = true;
+  state.lastAnswerCorrect = true;
+  ui.render(state);
+  assert.equal(ui.get("questionTimer").classList.contains("hidden"), true);
+  assert.equal(ui.get("questionJudgement").textContent, "✅");
+  assert.equal(ui.get("answerReveal").classList.contains("hidden"), false);
+  state.round = 3;
+  ui.render(state);
+  assert.equal(ui.get("answerReveal").classList.contains("hidden"), true);
+  assert.equal(ui.get("questionJudgement").textContent, "✅");
+  state.round = 4;
+  state.stage = "question";
+  state.r4 = { phase: "armed" };
+  ui.render(state);
+  assert.equal(ui.get("r4ScorePanel").classList.contains("hidden"), false);
+  assert.equal(ui.get("questionTimer").classList.contains("hidden"), true);
+  assert.equal(ui.get("questionJudgement").classList.contains("hidden"), true);
+  state.r4.phase = "answer";
+  ui.render(state);
+  assert.equal(ui.get("questionTimer").classList.contains("hidden"), false);
+  state.round = 5;
+  state.final = { jackpot: 500, solved: [] };
+  ui.render(state);
+  assert.equal(ui.get("r4ScorePanel").classList.contains("hidden"), true);
 });
 
 test("host and player render localized dynamic status", async () => {

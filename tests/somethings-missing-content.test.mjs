@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { cardParts, finalOverlays, imagePathsForRound, questionHints, questionImagePath, revealAllowed } from "../js/somethings-missing-content.mjs";
+import { cardParts, finalOverlays, imagePathsForRound, questionHints, questionImagePath, questionJudgement, revealAllowed } from "../js/somethings-missing-content.mjs";
+import { advanceTime, applyCommand, createInitialState } from "../js/somethings-missing-engine.mjs";
 
 test("preload includes round and Final images and reveal images", () => {
   const bank = { "1": [{ image: "q", revealImage: "a" }, { type: "text", revealImage: "a" }], final: { image: "f", revealImage: "fa" } };
@@ -70,4 +71,33 @@ test("Final overlays follow item indexes in random solve order and reveal all at
   assert.deepEqual(finalOverlays({}, { solved: [1] }, "finalCountdown"), []);
   assert.deepEqual(imagePathsForRound({ final: { image: "base", ...question } }, 5),
     ["base", "a", "b", "d", "e", "f"]);
+});
+
+test("R1-R3 judgments require resolution and reveal, including stale correct flags on main timeout", () => {
+  const bank = { "1": [{ id: "q", answer: "a", choices: ["a", "b", "c"] }] };
+  const ready = createInitialState(bank);
+  ready.masterPinHash = "pin";
+  const send = (state, type, at, details = {}) => applyCommand(state, { type, pinHash: "pin", requestedAt: at, ...details }, at, bank);
+  const playing = send(ready, "startQuestion", 0);
+  assert.equal(questionJudgement(playing), null);
+  assert.equal(questionJudgement(send(playing, "reveal", 1)), null);
+  const correct = send(playing, "judgeCorrect", 1);
+  assert.equal(questionJudgement(correct), "correct");
+  assert.equal(questionJudgement({ ...correct, revealed: false }), null);
+  assert.equal(questionJudgement(send(playing, "judgeWrong", 1)), "wrong");
+  assert.equal(questionJudgement(advanceTime(playing, 10500)), "wrong");
+  const lifeline = send(playing, "useLifeline", 1, { lifeline: "M" });
+  assert.equal(questionJudgement(lifeline), null);
+  assert.equal(questionJudgement(send(lifeline, "judgeWrong", 2)), "wrong");
+  const sos = send(playing, "useLifeline", 1, { lifeline: "S" });
+  const timedSos = send(sos, "startLifelineClock", 2);
+  assert.equal(questionJudgement(advanceTime(timedSos, 30502)), "wrong");
+  assert.equal(questionJudgement(send(playing, "endRound", 1)), "wrong");
+  const stale = structuredClone(playing);
+  stale.lastAnswerCorrect = true;
+  stale.mainDeadline = 1000;
+  assert.equal(questionJudgement(advanceTime(stale, 1000)), "wrong");
+  assert.equal(questionJudgement(send(correct, "endRound", 2)), "correct");
+  assert.equal(questionJudgement({ ...correct, round: 4 }), null);
+  assert.equal(questionJudgement({ ...correct, round: 5 }), null);
 });

@@ -22,8 +22,7 @@
       <p class="team-stat">主計時</p>
       <strong id="teamAClock" class="main-clock">60</strong>
       <p class="team-stat">求助錦囊</p>
-      <p id="teamALifelines" class="lifeline-status">S - SOS · I - ICE · M - MC</p>
-      <div class="reserve-slot"><span>第四回合得分</span><strong id="teamAScore">—</strong></div>
+      <div id="teamALifelines" class="lifeline-status" aria-label="A 隊求助錦囊"><span data-lifeline="S" class="lifeline-card" aria-label="S - SOS">S</span><span data-lifeline="I" class="lifeline-card" aria-label="I - ICE">I</span><span data-lifeline="M" class="lifeline-card" aria-label="M - MC">M</span></div>
       <div id="teamAJoin" class="join-slot"><span>掃描加入</span><canvas id="teamAQr" width="180" height="180" aria-label="掃描加入 A 隊"></canvas></div>
     </aside>
 
@@ -34,7 +33,14 @@
       </div>
       <div class="question-meta">
         <span id="questionNumber">準備就緒</span>
-        <div class="timer-display">
+      </div>
+      <div class="center-display">
+        <div id="r4ScorePanel" class="r4-score-panel hidden" aria-label="第四回合得分">
+          <div><span id="teamAScoreName">A 隊</span><strong id="teamAScore">0</strong></div>
+          <span>第四回合得分</span>
+          <div><span id="teamBScoreName">B 隊</span><strong id="teamBScore">0</strong></div>
+        </div>
+        <div id="questionTimer" class="timer-display hidden">
           <span id="questionClockLabel">題目</span>
           <strong id="questionClock">—</strong>
           <span id="lifelineClock"></span>
@@ -46,7 +52,10 @@
         <img id="questionImage" class="hidden" alt="目前題目圖片">
         <div id="finalOverlays" class="final-overlays" aria-hidden="true"></div>
         <div id="questionText" class="question-text hidden"></div>
-        <div id="answerReveal" class="answer-reveal hidden"></div>
+      </div>
+      <div id="answerRow" class="answer-row hidden">
+        <div id="questionJudgement" class="question-judgement hidden" role="img"></div>
+        <div id="answerReveal" class="answer-reveal hidden" aria-live="polite"></div>
       </div>
       <div id="choicePanel" class="choice-panel hidden" aria-live="polite"></div>
       <p id="questionStatus" class="question-status" aria-live="polite">等候主持人開始。</p>
@@ -62,8 +71,7 @@
       <p class="team-stat">主計時</p>
       <strong id="teamBClock" class="main-clock">60</strong>
       <p class="team-stat">求助錦囊</p>
-      <p id="teamBLifelines" class="lifeline-status">S - SOS · I - ICE · M - MC</p>
-      <div class="reserve-slot"><span>第四回合得分</span><strong id="teamBScore">—</strong></div>
+      <div id="teamBLifelines" class="lifeline-status" aria-label="B 隊求助錦囊"><span data-lifeline="S" class="lifeline-card" aria-label="S - SOS">S</span><span data-lifeline="I" class="lifeline-card" aria-label="I - ICE">I</span><span data-lifeline="M" class="lifeline-card" aria-label="M - MC">M</span></div>
       <div id="teamBJoin" class="join-slot"><span>掃描加入</span><canvas id="teamBQr" width="180" height="180" aria-label="掃描加入 B 隊"></canvas></div>
     </aside>
   </main>

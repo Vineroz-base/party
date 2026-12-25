@@ -14,6 +14,13 @@ export function revealAllowed(state) {
   return !!state.revealed && !(state.round === 4 && state.stage === "question");
 }
 
+export function questionJudgement(state) {
+  if (state.round > 3 || !state.currentQuestion || !revealAllowed(state)
+    || !["resolved", "roundComplete"].includes(state.stage)) return null;
+  if (state.stage === "roundComplete" && state.questionUndoBase) return "wrong";
+  return state.lastAnswerCorrect ? "correct" : "wrong";
+}
+
 export function questionHints(question, round) {
   if (String(round) !== "3") return "";
   const artist = (question?.artist || "").trim();
