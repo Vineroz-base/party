@@ -30,13 +30,16 @@ const pinHash = "sha-256:demo";
 
 function setupGame(now = 0, bank = questionBank) {
   const initial = createInitialState(bank, null, () => 0.999);
-  return applyCommand(initial, {
+  const state = applyCommand(initial, {
     type: "setup",
     pinHash,
     teamNames: { A: "Alpha", B: "Beta" },
     startingTeam: "A",
     requestedAt: now
   }, now, bank);
+  // Timing/scoring fixtures model existing games without presentation metadata.
+  delete state.themeIntro;
+  return state;
 }
 
 function startQuestion(state, now = 0, bank = questionBank) {
@@ -602,7 +605,9 @@ function r4Ready() {
     A: { uid: "a", tokenHash: "a".repeat(64) },
     B: { uid: "b", tokenHash: "b".repeat(64) }
   };
-  return m3Command(state, "nextRound", 0);
+  const ready = m3Command(state, "nextRound", 0);
+  delete ready.themeIntro;
+  return ready;
 }
 
 function startR4(state, now, key) {
@@ -788,17 +793,17 @@ test("Final preview and countdown award correct payout, and expiry wins a tie", 
   state.stage = "r4PickWinner";
   state = m3Command(state, "pickR4Winner", 0, { team: "B" });
   state = m3Command(state, "nextRound", 1_001);
-  state = m3Command(state, "startFinal", 1_002);
+  state = m3Command(state, "startFinal", 6_001);
   assert.equal(state.stage, "finalPreview");
   const jackpot = state.final.jackpot;
   let preview = state;
-  for (let index = 0; index < 6; index++) preview = m3Command(preview, "solveFinalItem", 5_000, { index });
+  for (let index = 0; index < 6; index++) preview = m3Command(preview, "solveFinalItem", 9_000, { index });
   assert.equal(preview.final.payout.total, jackpot + Math.round(jackpot * .1));
   assert.equal(preview.revealed, true);
-  let countdown = advanceTime(state, 41_002);
+  let countdown = advanceTime(state, 46_001);
   assert.equal(countdown.stage, "finalCountdown");
-  assert.equal(finalRemaining(countdown.final, 41_002), Math.round(jackpot / 2));
-  for (let index = 0; index < 6; index++) countdown = m3Command(countdown, "solveFinalItem", 41_002, { index });
+  assert.equal(finalRemaining(countdown.final, 46_001), Math.round(jackpot / 2));
+  for (let index = 0; index < 6; index++) countdown = m3Command(countdown, "solveFinalItem", 46_001, { index });
   assert.equal(countdown.final.payout.finalPrize, Math.round(jackpot / 2));
   const expired = m3Command(state, "solveFinalItem", state.final.deadline, { index: 0 });
   assert.equal(expired.stage, "finalComplete");

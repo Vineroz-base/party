@@ -1,6 +1,7 @@
 import { advanceTime, createInitialState, displaySeconds, applyBuzz, applyCommand, applyPlayerCommand, commandMatchesGame, finalRemaining, hasChoices, refreshCurrentQuestion } from "./somethings-missing-engine.mjs";
 import { cardParts, finalOverlays, imagePathsForRound, questionHints, questionImagePath, revealAllowed } from "./somethings-missing-content.mjs";
 import { displayError, lifelineLabel } from "./somethings-missing-i18n.mjs";
+import { themePresentation } from "./somethings-missing-themes.mjs";
 import {
   authReady,
   announceEngineCandidate,
@@ -50,13 +51,6 @@ let unsubscribeCommands = null;
 let unsubscribePlayerCommands = null;
 let unsubscribeBuzz = null;
 const qrCodes = { A: null, B: null };
-const roundThemes = {
-  1: "飲品／食品",
-  2: "表情符號",
-  3: "經典廣東歌詞",
-  4: "著名品牌",
-  5: "經典兒時遊戲"
-};
 let preloadedRound = null;
 let preloadedImages = [];
 let overlayQuestionKey = null;
@@ -247,9 +241,8 @@ function render() {
     }
     renderFinalOverlays(state);
   } else {
-    const theme = state.stage === "finalReady" && isFinal
-      || state.stage === "ready" && !isFinal && state.questionIndex === 0 && !state.currentQuestion
-      ? roundThemes[state.round] : null;
+    const presentation = themePresentation(state, now);
+    const theme = presentation?.label;
     elements.questionImage.removeAttribute("src");
     elements.questionImage.classList.add("hidden");
     elements.finalOverlays.replaceChildren();
@@ -263,6 +256,8 @@ function render() {
     const emptyText = theme || "下一題將在這裏顯示";
     if (elements.emptyQuestion.textContent !== emptyText) elements.emptyQuestion.textContent = emptyText;
     elements.emptyQuestion.classList.toggle("round-theme", !!theme);
+    elements.emptyQuestion.classList.toggle("theme-spinning", !!presentation?.spinning);
+    elements.emptyQuestion.setAttribute("aria-live", presentation?.spinning ? "off" : "polite");
     elements.emptyQuestion.classList.remove("hidden");
     elements.answerReveal.classList.add("hidden");
     elements.choicePanel.replaceChildren();
@@ -298,6 +293,7 @@ function render() {
       ? `終極回合獎金 $${state.final.payout.total.toLocaleString("en-US")}，包括保證獎金 $${state.final.payout.guarantee.toLocaleString("en-US")}。`
       : "找出全部六個缺少的項目。";
   }
+  if (themePresentation(state, now)?.spinning) elements.questionStatus.textContent = "正在抽選回合主題…";
   $("finalLabel").textContent = isFinal ? "終極回合項目" : "終極回合項目 · 預留";
   document.querySelectorAll("#finalSlots span").forEach((item, index) => {
     const solved = isFinal && (state.final?.solved || []).includes(index);

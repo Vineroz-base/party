@@ -5,6 +5,7 @@ import vm from "node:vm";
 import * as engine from "../js/somethings-missing-engine.mjs";
 import * as content from "../js/somethings-missing-content.mjs";
 import * as i18n from "../js/somethings-missing-i18n.mjs";
+import * as themes from "../js/somethings-missing-themes.mjs";
 
 class Element {
   constructor() {
@@ -25,6 +26,7 @@ class Element {
   replaceChildren(...children) { this.children = children; }
   append(child) { this.children.push(child); }
   removeAttribute() {}
+  setAttribute() {}
   querySelector() { return null; }
 }
 
@@ -48,13 +50,14 @@ async function page(script, query = "", bank = {}) {
     .replace(/\nstart\(\);\s*$/, "");
   const setState = script === "game" ? "currentState = state" : "gameState = state";
   const context = vm.createContext({
-    ...engine, ...content, ...i18n, document, console, URL, URLSearchParams, testBank: bank,
+    ...engine, ...content, ...i18n, ...themes, document, console, URL, URLSearchParams, testBank: bank,
     window: { location: { search: query, href: "https://example.test/" }, QRious: class {} },
     ResizeObserver: class { observe() {} },
     serverNow: () => 1000
   });
   const setBank = script === "master" ? "questionBank = testBank;" : "";
-  vm.runInContext(`${source}\nglobalThis.testRender = state => { ${setBank} ${setState}; render(); };`, context);
+  const unlock = script === "master" ? "if (unlock) currentPinHash = state.masterPinHash;" : "";
+  vm.runInContext(`${source}\nglobalThis.testRender = (state, unlock = false) => { ${setBank} ${setState}; ${unlock} render(); };`, context);
   return { get, render: context.testRender, lifelines };
 }
 
@@ -137,6 +140,26 @@ test("the game card shows each theme only before its round starts", async () => 
   state.questionIndex = 0;
   ui.render(state);
   assert.equal(ui.get("emptyQuestion").textContent, "下一題將在這裏顯示");
+});
+
+test("roulette render uses saved elapsed time and restores the fixed card and host controls", async () => {
+  const ui = await page("game");
+  const host = await page("master");
+  const state = engine.createInitialState({}, "engine");
+  state.playerSlots = { A: {}, B: {} };
+  state.masterPinHash = "pin";
+  state.themeIntro = { round: 1, startedAt: 0, seed: 7 };
+  ui.render(state);
+  host.render(state, true);
+  assert.equal(ui.get("emptyQuestion").classList.contains("theme-spinning"), true);
+  assert.equal(ui.get("questionStatus").textContent, "正在抽選回合主題…");
+  assert.equal(host.get("startQuestion").disabled, true);
+  state.themeIntro.startedAt = -5000;
+  ui.render(JSON.parse(JSON.stringify(state)));
+  host.render(state, true);
+  assert.equal(ui.get("emptyQuestion").textContent, "飲品／食品");
+  assert.equal(ui.get("emptyQuestion").classList.contains("theme-spinning"), false);
+  assert.equal(host.get("startQuestion").disabled, false);
 });
 
 test("host and player render localized dynamic status", async () => {

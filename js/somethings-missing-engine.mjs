@@ -1,3 +1,5 @@
+import { themeIntroActive } from "./somethings-missing-themes.mjs";
+
 export const ROUND_RULES = {
   1: { clockMs: 60_000, prize: 300 },
   2: { clockMs: 50_000, prize: 500 },
@@ -354,6 +356,7 @@ function finishRound(state, reason) {
 }
 
 function applyAt(state, command, now, questions) {
+  if (["startQuestion", "startFinal"].includes(command.type) && themeIntroActive(state, now)) return state;
   if (command.type === "newGame") {
     if (!state.masterPinHash || typeof command.commandId !== "string" || !command.commandId) return state;
     const reset = createInitialState(questions, state.engineUid);
@@ -635,6 +638,10 @@ export function applyCommand(input, command, now, questions = {}) {
   const applied = pinWasSet || (command.type === "setup" && state.stage === "ready")
     || JSON.stringify(updated) !== before;
   if (applied) {
+    if (pinWasSet && command.type === "setup" || command.type === "newGame"
+      || command.type === "nextRound" && updated.round !== input.round) {
+      updated.themeIntro = { round: updated.round, startedAt: commandTime, seed: Math.floor(Math.random() * 1_000_000) };
+    }
     updated.recentMasterCommands = recent.filter(entry => commandTime >= entry.at && commandTime - entry.at < 1000);
     updated.recentMasterCommands.push({ signature, at: commandTime });
   }

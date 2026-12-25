@@ -2,6 +2,7 @@ import { authReady, serverNow, submitMasterCommand, subscribeToEngineCandidate, 
 import { displaySeconds, finalRemaining, hasChoices, questionAt, refreshCurrentQuestion } from "./somethings-missing-engine.mjs";
 import { enableWakeLock } from "./somethings-missing-wake-lock.mjs";
 import { displayError, lifelineLabel, roundEndReason } from "./somethings-missing-i18n.mjs";
+import { themeIntroActive } from "./somethings-missing-themes.mjs";
 
 const $ = id => document.getElementById(id);
 const pinInput = $("pinInput");
@@ -48,7 +49,8 @@ function updateButtons() {
   $("newGame").disabled = !unlocked;
   controls.startQuestion.classList.toggle("hidden", gameState?.stage !== "ready");
   controls.nextQuestion.classList.toggle("hidden", gameState?.stage !== "resolved");
-  controls.startQuestion.disabled = !unlocked || gameState?.stage !== "ready" || gameState?.round >= 5;
+  const introActive = themeIntroActive(gameState, serverNow());
+  controls.startQuestion.disabled = !unlocked || gameState?.stage !== "ready" || gameState?.round >= 5 || introActive;
   const canJudge = gameState?.stage === "question" && (gameState.round !== 4 || ["answer", "steal"].includes(gameState.r4?.phase));
   $("startSteal").disabled = !unlocked || gameState?.stage !== "question" || gameState?.paused || gameState?.r4?.phase !== "stealPending";
   controls.correctAnswer.disabled = !unlocked || !canJudge;
@@ -88,7 +90,7 @@ function updateButtons() {
   $("r4WinnerControls").classList.toggle("hidden", gameState?.stage !== "r4PickWinner");
   $("pickWinnerA").disabled = $("pickWinnerB").disabled = !unlocked || gameState?.stage !== "r4PickWinner";
   $("finalControls").classList.toggle("hidden", gameState?.round !== 5);
-  $("startFinal").disabled = !unlocked || gameState?.stage !== "finalReady";
+  $("startFinal").disabled = !unlocked || gameState?.stage !== "finalReady" || introActive;
   document.querySelectorAll("[data-final-item]").forEach(button => {
     const index = Number(button.dataset.finalItem);
     button.textContent = gameState?.currentQuestion?.items?.[index] || `項目 ${index + 1}`;
