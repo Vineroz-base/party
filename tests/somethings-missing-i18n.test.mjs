@@ -117,6 +117,7 @@ test("the game card shows each theme only before its round starts", async () => 
   const ui = await page("game");
   const state = engine.createInitialState({}, "engine");
   state.playerSlots = { A: {}, B: {} };
+  state.round1Started = true;
   ui.get("finalOverlays").children = [new Element()];
   for (const [round, theme] of [[1, "飲品／食品"], [2, "表情符號"], [3, "經典廣東歌詞"], [4, "著名品牌"], [5, "經典兒時遊戲"]]) {
     state.round = round;
@@ -247,7 +248,99 @@ test("question timer follows the active team, inactive dimming ends with countdo
   state.final = { jackpot: 500, solved: [] };
   ui.render(state);
   assert.equal(ui.get("finalReserve").classList.contains("hidden"), false);
-  assert.equal(ui.get("questionTimer").parentElement, ui.get("centerDisplay"));
+  assert.equal(ui.get("questionTimer").parentElement, ui.get("teamBTimerSlot"));
+});
+
+test("new game and round transitions clear judgments and show get-ready before manual R1 start", async () => {
+  const ui = await page("game");
+  let state = engine.createInitialState({});
+  state.masterPinHash = "pin";
+  state.playerSlots = { A: {}, B: {} };
+  Object.assign(state, { stage: "resolved", currentQuestion: { id: "q", answer: "答案" }, revealed: true, lastAnswerCorrect: true });
+  ui.render(state);
+  assert.equal(ui.get("questionJudgement").textContent, "✅");
+  state = engine.applyCommand(state, { type: "newGame", commandId: "new", pinHash: "pin" }, 1000, {});
+  ui.render(state);
+  assert.equal(ui.get("emptyQuestion").textContent, "準備開始");
+  assert.equal(ui.get("questionJudgement").textContent, "");
+  assert.equal(ui.get("answerRow").classList.contains("hidden"), true);
+  state = engine.applyCommand(state, { type: "startRound", gameId: "new", pinHash: "pin", requestedAt: 1000 }, 1000, {});
+  ui.render(JSON.parse(JSON.stringify(state)));
+  assert.equal(ui.get("emptyQuestion").classList.contains("theme-spinning"), true);
+  assert.equal(ui.get("questionJudgement").classList.contains("hidden"), true);
+  state.round = 2;
+  state.themeIntro = { round: 2, startedAt: 1000, seed: 7 };
+  ui.render(state);
+  assert.equal(ui.get("answerRow").classList.contains("hidden"), true);
+  state.round = 5;
+  state.stage = "finalReady";
+  state.currentQuestion = { id: "final", items: [] };
+  state.final = { team: "B", jackpot: 500, solved: [] };
+  ui.render(state);
+  assert.equal(ui.get("questionJudgement").classList.contains("hidden"), true);
+});
+
+test("R4 buzz and steal phases focus only a playing team and Final uses its own team timer", async () => {
+  const ui = await page("game");
+  const state = engine.createInitialState({});
+  state.playerSlots = { A: {}, B: {} };
+  Object.assign(state, { round: 4, stage: "question", currentQuestion: { id: "q", image: "q.svg" }, questionDeadline: 5000 });
+  for (const team of ["A", "B"]) {
+    state.activeTeam = team;
+    for (const phase of ["armed", "answer", "stealPending", "steal"]) {
+      state.r4 = { phase };
+      ui.render(JSON.parse(JSON.stringify(state)));
+      const waiting = ["armed", "stealPending"].includes(phase);
+      for (const candidate of ["A", "B"]) {
+        assert.equal(ui.get(`team${candidate}`).classList.contains("active"), !waiting && candidate === team, `${team} ${phase}`);
+        assert.equal(ui.get(`team${candidate}`).classList.contains("dimmed"), waiting || candidate !== team, `${team} ${phase}`);
+      }
+    }
+    state.stage = "roundComplete";
+    ui.render(state);
+    for (const candidate of ["A", "B"]) assert.equal(ui.get(`team${candidate}`).classList.contains("dimmed"), false);
+    state.stage = "question";
+  }
+  state.round = 5;
+  state.activeTeam = "A";
+  state.final = { team: "B", jackpot: 500, solved: [], previewDeadline: 3000, deadline: 6000 };
+  for (const stage of ["finalPreview", "finalCountdown"]) {
+    state.stage = stage;
+    ui.render(JSON.parse(JSON.stringify(state)));
+    assert.equal(ui.get("questionTimer").parentElement, ui.get("teamBTimerSlot"));
+    assert.equal(ui.get("teamB").classList.contains("active"), true);
+    assert.equal(ui.get("teamA").classList.contains("active"), false);
+  }
+});
+
+test("R4 engine transitions do not highlight the stealing team before the host starts its turn", async () => {
+  const ui = await page("game");
+  const bank = { "4": [{ id: "r4", image: "q.svg", answer: "答案" }] };
+  let state = engine.createInitialState(bank);
+  Object.assign(state, { round: 4, masterPinHash: "pin", r4: { leaderAmount: 500 } });
+  state.playerSlots = { A: { uid: "a", tokenHash: "a".repeat(64) }, B: {} };
+  const send = (type, at, details = {}) => engine.applyCommand(state, {
+    type, pinHash: "pin", requestedAt: at, questionKey: state.r4.questionKey, r4Phase: state.r4.phase, ...details
+  }, at, bank);
+  state = send("startQuestion", 0, { questionKey: "q-key" });
+  ui.render(state);
+  assert.equal(ui.get("teamA").classList.contains("dimmed"), true);
+  assert.equal(ui.get("teamB").classList.contains("dimmed"), true);
+  state = engine.applyBuzz(state, { team: "A", questionKey: "q-key", uid: "a", tokenHash: "a".repeat(64), buzzedAt: 1 }, 1);
+  ui.render(state);
+  assert.equal(ui.get("teamA").classList.contains("active"), true);
+  state = send("judgeWrong", 2);
+  assert.equal(state.r4.phase, "stealPending");
+  ui.render(JSON.parse(JSON.stringify(state)));
+  assert.equal(ui.get("turnLabel").textContent, "等候主持人開始搶答");
+  assert.equal(ui.get("teamB").classList.contains("active"), false);
+  assert.equal(ui.get("teamA").classList.contains("dimmed"), true);
+  assert.equal(ui.get("teamB").classList.contains("dimmed"), true);
+  state = send("startSteal", 3);
+  ui.render(state);
+  assert.equal(ui.get("teamB").classList.contains("active"), true);
+  assert.equal(ui.get("teamB").classList.contains("dimmed"), false);
+  assert.equal(ui.get("questionTimer").parentElement, ui.get("teamBTimerSlot"));
 });
 
 test("host offers manual Round 1 start before enabling the first question", async () => {

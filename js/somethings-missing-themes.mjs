@@ -21,6 +21,9 @@ export function themePresentation(state, now, reducedMotion = false) {
   const beforeRound = state?.round === 5 ? state.stage === "finalReady"
     : state?.stage === "ready" && state.questionIndex === 0 && !state.currentQuestion;
   if (!beforeRound) return null;
+  if (state.round === 1 && !state.round1Started && !state.themeIntro) {
+    return { label: "準備開始", spinning: false };
+  }
   if (!themeIntroActive(state, now)) return { label: themes[state.round], spinning: false };
   if (reducedMotion) return { label: themes[state.round], spinning: true };
   const step = Math.floor(Math.max(0, now - state.themeIntro.startedAt) / THEME_CYCLE_MS);

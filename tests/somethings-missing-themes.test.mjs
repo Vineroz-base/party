@@ -9,6 +9,7 @@ const command = (state, type, at, details = {}) => applyCommand(state, { type, p
 test("manual Round 1 start persists one intro, while setup and new game wait for the host", () => {
   let state = command(createInitialState(bank), "setup", 0);
   assert.equal(state.themeIntro, undefined);
+  assert.deepEqual(themePresentation(state, 500), { label: "準備開始", spinning: false });
   assert.equal(command(state, "startQuestion", 500).stage, "ready");
   state = command(state, "startRound", 1000);
   const intro = structuredClone(state.themeIntro);
@@ -38,6 +39,7 @@ test("manual Round 1 start persists one intro, while setup and new game wait for
   const reset = command(started, "newGame", 7000, { commandId: "new" });
   assert.equal(reset.themeIntro, undefined);
   assert.equal(reset.round1Started, false);
+  assert.deepEqual(themePresentation(reset, 7500), { label: "準備開始", spinning: false });
   const rejected = command(reset, "nextRound", 8000, { gameId: "new" });
   assert.deepEqual(rejected.themeIntro, reset.themeIntro);
   const manual = command(reset, "startRound", 8000, { gameId: "new" });
