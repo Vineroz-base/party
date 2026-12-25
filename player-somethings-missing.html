@@ -2,29 +2,30 @@
 <html lang="zh-Hant-HK">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Something's Missing — 玩家</title>
   <link rel="stylesheet" href="css/somethings-missing.css">
+  <link rel="stylesheet" href="css/somethings-missing-player.css">
 </head>
 <body class="master-screen player-screen">
-  <header class="master-header">
-    <div>
+  <header id="playerHeader" class="master-header">
+    <div class="player-brand">
       <p class="eyebrow">玩家控制台</p>
       <h1>Something's Missing</h1>
     </div>
-    <p id="connectionStatus" class="connection">連線中…</p>
+    <p id="connectionStatus" class="connection" role="status">連線中…</p>
   </header>
   <main>
-    <section class="control-card">
+    <section class="control-card" aria-labelledby="playerTeamHeading">
       <h2 id="playerTeamHeading">掃描隊伍 QR 碼</h2>
       <p id="playerStatus" class="muted" aria-live="polite">等候遊戲開始。</p>
-      <button id="buzzButton" class="button danger hidden" disabled>搶答</button>
+      <button id="buzzButton" class="button danger hidden" aria-label="搶答" aria-describedby="playerStatus" disabled><span aria-hidden="true">⚡</span><span class="control-state" aria-hidden="true"></span></button>
       <div id="playerControls" class="player-controls hidden">
-        <p id="playerPrompt" class="muted">輪到你的隊伍作答時可選擇求助錦囊。</p>
+        <p id="playerPrompt" class="sr-only">輪到你的隊伍作答時可選擇求助錦囊。</p>
         <div class="button-grid three">
-          <button data-lifeline="S" class="button secondary" disabled>S - SOS</button>
-          <button data-lifeline="I" class="button secondary" disabled>I - ICE</button>
-          <button data-lifeline="M" class="button secondary" disabled>M - MC</button>
+          <button data-lifeline="S" class="button secondary" aria-label="S - SOS" aria-describedby="playerPrompt" disabled><span aria-hidden="true">S</span><span class="control-state" aria-hidden="true"></span></button>
+          <button data-lifeline="I" class="button secondary" aria-label="I - ICE" aria-describedby="playerPrompt" disabled><span aria-hidden="true">I</span><span class="control-state" aria-hidden="true"></span></button>
+          <button data-lifeline="M" class="button secondary" aria-label="M - MC" aria-describedby="playerPrompt" disabled><span aria-hidden="true">M</span><span class="control-state" aria-hidden="true"></span></button>
         </div>
       </div>
     </section>

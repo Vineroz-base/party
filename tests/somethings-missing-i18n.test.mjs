@@ -15,6 +15,7 @@ class Element {
     this.children = [];
     this.attributes = {};
     this.listeners = {};
+    this.listenerCounts = {};
     const classes = new Set();
     this.classList = {
       add: name => classes.add(name),
@@ -24,7 +25,10 @@ class Element {
     };
     this.parentElement = { clientWidth: 100, clientHeight: 100 };
   }
-  addEventListener(name, listener) { this.listeners[name] = listener; }
+  addEventListener(name, listener) {
+    this.listeners[name] = listener;
+    this.listenerCounts[name] = (this.listenerCounts[name] || 0) + 1;
+  }
   click() { return this.listeners.click?.(); }
   replaceChildren(...children) { this.children = children; }
   append(child) { this.children.push(child); child.parentElement = this; }
@@ -37,6 +41,7 @@ class Element {
 async function page(script, query = "", bank = {}) {
   const elements = new Map();
   const commands = [];
+  const events = {};
   const get = id => {
     if (!elements.has(id)) {
       const element = new Element();
@@ -49,6 +54,7 @@ async function page(script, query = "", bank = {}) {
   const items = Array.from({ length: 6 }, (_, index) => Object.assign(new Element(), { dataset: { finalItem: String(index) } }));
   const slots = Array.from({ length: 6 }, () => new Element());
   const document = {
+    body: new Element(),
     getElementById: get,
     createElement: () => new Element(),
     querySelectorAll: selector => selector === "[data-lifeline]" ? lifelines
@@ -60,15 +66,17 @@ async function page(script, query = "", bank = {}) {
   const setState = script === "game" ? "currentState = state" : "gameState = state";
   const context = vm.createContext({
     ...engine, ...content, ...i18n, ...themes, document, console, URL, URLSearchParams, testBank: bank,
-    window: { innerWidth: 1920, location: { search: query, href: "https://example.test/" }, QRious: class {}, getComputedStyle: () => ({ fontSize: "100px" }), matchMedia: () => ({ matches: false }) },
+    window: { innerWidth: 1920, location: { search: query, href: "https://example.test/" }, QRious: class {}, getComputedStyle: () => ({ fontSize: "100px" }), matchMedia: () => ({ matches: false }), addEventListener: (name, listener) => { events[name] = listener; } },
     ResizeObserver: class { observe() {} },
     serverNow: () => 1000,
-    submitMasterCommand: async (command, pinHash, queued) => { commands.push({ ...command, pinHash }); queued("test-command"); }
+    submitMasterCommand: async (command, pinHash, queued) => { commands.push({ ...command, pinHash }); queued("test-command"); },
+    submitPlayerCommand: async (command, queued) => { commands.push(command); queued("test-command"); },
+    submitBuzz: async (key, team, tokenHash) => { commands.push({ type: "buzz", key, team, tokenHash }); return { committed: true }; }
   });
   const setBank = script === "master" ? "questionBank = testBank;" : "";
   const unlock = script === "master" ? "if (unlock) currentPinHash = state.masterPinHash;" : "";
-  vm.runInContext(`${source}\nglobalThis.testRender = (state, unlock = false) => { ${setBank} ${setState}; ${unlock} render(); };`, context);
-  return { get, render: context.testRender, lifelines, commands };
+  vm.runInContext(`${source}\nglobalThis.testRender = (state, unlock = false) => { ${setBank} ${setState}; ${unlock} render(); }; ${script === "player" ? "globalThis.testIdentify = (id, hash) => { uid = id; tokenHash = hash; }; globalThis.testConnectionError = message => { connectionIssue = message; render(); };" : ""}`, context);
+  return { get, render: context.testRender, identify: context.testIdentify, connectionError: context.testConnectionError, lifelines, commands, body: document.body, events };
 }
 
 test("page metadata, titles and lifeline buttons use the requested language and labels", async () => {
@@ -76,10 +84,17 @@ test("page metadata, titles and lifeline buttons use the requested language and 
     const html = await readFile(new URL(`../${name}`, import.meta.url), "utf8");
     assert.match(html, /<html lang="zh-Hant-HK">/);
     assert.match(html, /<h1>Something's Missing<\/h1>/);
-    if (name !== "somethings-missing.html") {
+    if (name === "master-somethings-missing.html") {
       for (const [key, label] of [["S", "S - SOS"], ["I", "I - ICE"], ["M", "M - MC"]]) {
         assert.match(html, new RegExp(`data-lifeline="${key}"[^>]*>${label}</button>`));
       }
+    }
+    if (name === "player-somethings-missing.html") {
+      for (const [key, label] of [["S", "S - SOS"], ["I", "I - ICE"], ["M", "M - MC"]]) {
+        assert.match(html, new RegExp(`data-lifeline="${key}"[^>]*aria-label="${label}"[^>]*disabled><span aria-hidden="true">${key}</span>`));
+      }
+      assert.match(html, /id="buzzButton"[^>]*aria-label="搶答"/);
+      assert.match(html, /viewport-fit=cover/);
     }
   }
 });
@@ -397,4 +412,147 @@ test("localized host preview follows saved round order before and after snapshot
   state.currentQuestion = structuredClone(bank["1"][0]);
   host.render(state);
   assert.equal(host.get("nextAnswer").textContent, "下一題：two — 答案乙");
+});
+
+test("player cards retain used lifelines and lock for inactive, paused and unavailable turns for both teams", async () => {
+  for (const team of ["A", "B"]) {
+    const ui = await page("player", `?team=${team}&epoch=2`);
+    ui.identify("phone", "token");
+    const state = engine.createInitialState({}, "engine");
+    state.playerSlotEpoch[team] = 2;
+    state.playerSlots[team] = { uid: "phone", tokenHash: "token" };
+    state.teams[team].name = "Mixed Case 隊";
+    state.activeTeam = team;
+    state.stage = "question";
+    state.currentQuestion = { choices: ["one", "two", "three"] };
+    state.teams[team].lifelines.S = false;
+    for (const round of [1, 2, 3]) {
+      state.round = round;
+      ui.render(JSON.parse(JSON.stringify(state)));
+      assert.equal(ui.body.classList.contains(`team-${team.toLowerCase()}`), true);
+      assert.equal(ui.body.classList.contains("player-playing"), true);
+      assert.equal(ui.get("playerTeamHeading").textContent, "Mixed Case 隊");
+      assert.equal(ui.get("playerHeader").classList.contains("sr-only"), true);
+      assert.equal(ui.get("playerStatus").classList.contains("sr-only"), true);
+      assert.equal(ui.get("playerControls").classList.contains("hidden"), false);
+      assert.equal(ui.get("buzzButton").classList.contains("hidden"), true);
+      assert.equal(ui.lifelines[0].disabled, true);
+      assert.equal(ui.lifelines[0].classList.contains("used"), true);
+      assert.equal(ui.lifelines[0].attributes["aria-label"], "S - SOS（已使用）");
+      assert.equal(ui.lifelines[1].disabled, false);
+      assert.equal(ui.lifelines[2].disabled, false);
+    }
+    state.activeTeam = team === "A" ? "B" : "A";
+    ui.render(state);
+    assert.ok(ui.lifelines.every(button => button.disabled));
+    assert.equal(ui.lifelines[1].attributes["aria-label"], "I - ICE（暫時不可用）");
+    state.activeTeam = team;
+    for (const patch of [{ paused: true }, { lifeline: { type: "I" } }, { questionLifelineUsed: true }, { stage: "roundComplete" }]) {
+      ui.render({ ...state, ...patch });
+      assert.ok(ui.lifelines.every(button => button.disabled));
+    }
+    state.currentQuestion.choices = [];
+    ui.render(state);
+    assert.equal(ui.lifelines[1].disabled, false);
+    assert.equal(ui.lifelines[2].disabled, true);
+  }
+});
+
+test("player R4 buzz fires once after repeated renders and stays locked during answers and steals", async () => {
+  for (const team of ["A", "B"]) {
+    const ui = await page("player", `?team=${team}&epoch=0`);
+    ui.identify("phone", "token");
+    const state = engine.createInitialState({}, "engine");
+    state.playerSlots[team] = { uid: "phone", tokenHash: "token" };
+    state.round = 4;
+    state.stage = "question";
+    state.r4 = { phase: "armed", questionKey: "r4-q1" };
+    for (let i = 0; i < 10; i++) ui.render(JSON.parse(JSON.stringify(state)));
+    assert.equal(ui.get("playerControls").classList.contains("hidden"), true);
+    assert.equal(ui.get("buzzButton").classList.contains("hidden"), false);
+    assert.equal(ui.get("buzzButton").disabled, false);
+    assert.equal(ui.get("buzzButton").listenerCounts.click, 1);
+    await ui.get("buzzButton").click();
+    assert.equal(ui.commands.length, 1);
+    assert.deepEqual(ui.commands[0], { type: "buzz", key: "r4-q1", team, tokenHash: "token" });
+    for (const phase of ["answer", "stealPending", "steal", "resolved"]) {
+      state.r4.phase = phase;
+      ui.render(state);
+      assert.equal(ui.get("buzzButton").disabled, true);
+      assert.equal(ui.get("buzzButton").attributes["aria-label"], "搶答（已鎖定）");
+      assert.equal(ui.get("playerStatus").classList.contains("sr-only"), false);
+      await ui.get("buzzButton").click();
+      assert.equal(ui.commands.length, 1);
+    }
+    state.r4.phase = "stealPending";
+    ui.render(state);
+    assert.match(ui.get("playerStatus").textContent, /等候主持人/);
+    state.r4.phase = "armed";
+    state.stage = "ready";
+    ui.render(state);
+    assert.equal(ui.get("buzzButton").disabled, true);
+    assert.equal(ui.get("playerStatus").classList.contains("sr-only"), false);
+    assert.match(ui.get("playerStatus").textContent, /等候主持人/);
+    state.stage = "question";
+    ui.events.offline();
+    assert.equal(ui.get("buzzButton").disabled, true);
+    ui.events.online();
+    assert.equal(ui.get("buzzButton").disabled, false);
+    state.paused = true;
+    ui.render(state);
+    assert.equal(ui.get("buzzButton").disabled, true);
+    assert.match(ui.get("playerStatus").textContent, /已暫停/);
+  }
+});
+
+test("player joining, release, Final, rejected requests and reconnect errors remain visible", async () => {
+  const invalid = await page("player");
+  invalid.render(null);
+  assert.equal(invalid.body.classList.contains("player-playing"), false);
+  assert.match(invalid.get("playerStatus").textContent, /QR 碼/);
+  const ui = await page("player", "?team=A&epoch=0");
+  ui.identify("phone", "token");
+  ui.render(null);
+  assert.match(ui.get("playerStatus").textContent, /正在連接/);
+  const state = engine.createInitialState({}, "engine");
+  ui.render(state);
+  assert.equal(ui.get("playerControls").classList.contains("hidden"), true);
+  state.playerSlots.A = { uid: "other", tokenHash: "other" };
+  ui.render(state);
+  assert.match(ui.get("playerStatus").textContent, /位置已被佔用/);
+  state.playerSlots.A = { uid: "phone", tokenHash: "token" };
+  state.stage = "question";
+  ui.render(state);
+  await ui.lifelines[0].click();
+  state.lastPlayerCommand = { uid: "phone", commandId: "test-command", accepted: false, error: "That lifeline is unavailable right now." };
+  ui.render(state);
+  assert.equal(ui.get("playerStatus").classList.contains("sr-only"), false);
+  assert.equal(ui.get("playerStatus").classList.contains("error"), true);
+  assert.match(ui.get("playerStatus").textContent, /錦囊/);
+  state.lastPlayerCommand = { ...state.lastPlayerCommand, accepted: true, type: "useLifeline", lifeline: "I" };
+  await ui.lifelines[1].click();
+  ui.render(state);
+  assert.equal(ui.get("playerStatus").classList.contains("error"), false);
+  ui.events.offline();
+  assert.ok(ui.lifelines.every(button => button.disabled));
+  assert.equal(ui.get("playerStatus").classList.contains("sr-only"), false);
+  assert.equal(ui.get("playerHeader").classList.contains("sr-only"), false);
+  assert.match(ui.get("playerStatus").textContent, /連線中斷/);
+  ui.events.online();
+  assert.equal(ui.lifelines[0].disabled, false);
+  ui.connectionError("連線錯誤：請重新載入。");
+  assert.ok(ui.lifelines.every(button => button.disabled));
+  assert.equal(ui.get("playerStatus").classList.contains("sr-only"), false);
+  ui.connectionError(null);
+  assert.equal(ui.lifelines[0].disabled, false);
+  state.playerSlotEpoch.A = 1;
+  ui.render(state);
+  assert.equal(ui.get("playerControls").classList.contains("hidden"), true);
+  assert.match(ui.get("playerStatus").textContent, /已被釋放/);
+  state.playerSlotEpoch.A = 0;
+  state.round = 5;
+  ui.render(state);
+  assert.equal(ui.get("buzzButton").classList.contains("hidden"), true);
+  assert.equal(ui.get("playerStatus").classList.contains("sr-only"), false);
+  assert.match(ui.get("playerStatus").textContent, /終極回合/);
 });

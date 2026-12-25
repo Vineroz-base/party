@@ -1,0 +1,116 @@
+.player-screen {
+  --player-color: #111827;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: none;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  margin: 0;
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  overflow: hidden;
+  background: var(--player-color);
+}
+.player-screen.team-a { --player-color: #c90022; }
+.player-screen.team-b { --player-color: #004bd6; }
+.player-screen .master-header {
+  flex: none;
+  padding: 8px;
+  border: 0;
+}
+.player-screen main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+}
+.player-screen .control-card {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  padding: 8px;
+  border-color: #fff;
+  background: transparent;
+}
+.player-screen .control-card h2 {
+  flex: none;
+  margin: 0 0 8px;
+  text-align: center;
+  font-size: 24px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.player-screen .muted, .player-screen .connection { color: #fff; }
+.player-screen #playerStatus:not(.sr-only) {
+  flex: none;
+  margin: 0 0 8px;
+  padding: 8px;
+  border-radius: 6px;
+  background: #111827;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.player-screen #playerStatus.error { border: 2px solid #fff; }
+.player-playing .player-brand {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.player-playing .control-card { padding: 0; border: 0; }
+.player-screen .player-controls, .player-screen .button-grid.three {
+  display: grid;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.player-screen .player-controls { grid-template-rows: minmax(0, 1fr); }
+.player-screen .button-grid.three {
+  grid-template-columns: 1fr;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.player-screen .button {
+  position: relative;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px;
+  border: 3px solid #fff;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 12%);
+  color: #fff;
+  font-size: clamp(56px, 18vmin, 160px);
+  touch-action: manipulation;
+}
+.player-screen .button:disabled {
+  opacity: 1;
+  border-color: #d1d5db;
+  background: rgb(0 0 0 / 38%);
+}
+.player-screen .button.used {
+  background-image: linear-gradient(135deg, transparent 48.5%, rgb(255 255 255 / 45%) 49%, rgb(255 255 255 / 45%) 51%, transparent 51.5%);
+}
+.player-screen .button:focus-visible { outline: 4px solid #facc15; outline-offset: -8px; }
+.player-screen .button:not(:disabled):active { background: rgb(0 0 0 / 25%); }
+.player-screen .control-state {
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  font-size: 24px;
+}
+.player-screen #buzzButton {
+  flex: 1;
+  min-height: 44px;
+  margin: 0;
+  font-size: clamp(80px, 36vmin, 300px);
+}
+@media (min-aspect-ratio: 1 / 1) {
+  .player-screen .button-grid.three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: 1fr;
+  }
+}

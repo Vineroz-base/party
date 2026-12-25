@@ -19,13 +19,16 @@ let gameState = null;
 let claimSubmitted = false;
 let pendingCommandKey = null;
 let completedMessage = null;
+let completedError = false;
 let busy = false;
 let buzzPending = false;
 let buzzMessage = "";
 let questionBank = {};
+let connectionIssue = null;
+let networkOffline = window.navigator?.onLine === false;
 
 function setStatus(message, isError = false) {
-  status.textContent = message;
+  if (status.textContent !== message) status.textContent = message;
   status.classList.toggle("error", isError);
 }
 
@@ -65,6 +68,7 @@ async function claimSlot(state) {
     console.error("Player slot claim failed:", error);
     pendingCommandKey = null;
     completedMessage = `加入隊伍失敗：${displayError(error)} 請重新載入或再次掃描 QR 碼。`;
+    completedError = true;
     render();
   }
 }
@@ -73,6 +77,7 @@ function commandResult() {
   const result = gameState?.lastPlayerCommand;
   if (!result || result.uid !== uid || result.commandId !== pendingCommandKey) return null;
   pendingCommandKey = null;
+  completedError = !result.accepted;
   if (!result.accepted) {
     completedMessage = result.error ? displayError(result.error) : "遊戲拒絕了該請求。";
   } else if (result.type === "claimSlot") {
@@ -86,34 +91,51 @@ function commandResult() {
 }
 
 function render() {
+  document.body.classList.toggle("team-a", validTeam && team === "A");
+  document.body.classList.toggle("team-b", validTeam && team === "B");
   if (!validTeam) {
     heading.textContent = "掃描隊伍 QR 碼";
     controls.classList.add("hidden");
     setStatus("請掃描遊戲畫面上 A 隊或 B 隊的 QR 碼，開啟此頁面。");
     return;
   }
-  heading.textContent = `${team} 隊玩家`;
   const epochMatches = (gameState?.playerSlotEpoch?.[team] || 0) === qrEpoch;
   const slot = gameState?.playerSlots?.[team] || null;
   const ownsSlot = !!slot && slot.uid === uid && slot.tokenHash === tokenHash && epochMatches;
   const result = commandResult();
+  const playing = ownsSlot && gameState?.round <= 4;
+  const disconnected = networkOffline || !!connectionIssue;
+  heading.textContent = gameState?.teams?.[team]?.name || `${team} 隊玩家`;
+  document.body.classList.toggle("player-playing", playing);
+  $("playerHeader").classList.toggle("sr-only", playing && !disconnected);
+  connection.textContent = networkOffline ? "連線中斷，請檢查網絡。" : connectionIssue || (uid ? "已連線" : "連線中…");
+  status.classList.toggle("sr-only", playing && !disconnected && !completedError && !buzzMessage
+    && !(gameState.round === 4 && (gameState.paused || gameState.stage !== "question" || gameState.r4?.phase !== "armed")));
   controls.classList.toggle("hidden", !ownsSlot || gameState?.round >= 4);
   buzzButton.classList.toggle("hidden", !ownsSlot || gameState?.round !== 4);
-  buzzButton.disabled = !ownsSlot || busy || buzzPending || gameState?.stage !== "question"
+  buzzButton.disabled = !ownsSlot || disconnected || busy || buzzPending || gameState?.stage !== "question"
     || gameState?.r4?.phase !== "armed" || gameState?.paused;
+  buzzButton.setAttribute("aria-label", buzzButton.disabled ? "搶答（已鎖定）" : "搶答");
+  const buzzIndicator = buzzButton.querySelector(".control-state");
+  if (buzzIndicator) buzzIndicator.textContent = buzzButton.disabled ? "🔒" : "";
 
-  if (!gameState) {
+  if (disconnected) {
+    setStatus(networkOffline ? "連線中斷。請恢復網絡連線，控制按鈕暫時停用。" : connectionIssue, true);
+  } else if (!gameState) {
     setStatus("正在連接遊戲。");
   } else if (!epochMatches) {
     setStatus("此手機的位置已被釋放或遊戲已重新開始。請掃描遊戲畫面上目前的 QR 碼。");
   } else if (gameState.round === 5) {
     setStatus("終極回合在遊戲畫面進行，毋須使用手機。");
   } else if (ownsSlot && gameState.round === 4) {
-    setStatus(buzzMessage || (gameState.r4?.phase === "armed" ? "知道答案時請按搶答。"
+    setStatus(buzzMessage || (gameState.paused ? "遊戲已暫停，搶答已鎖定。"
+      : gameState.stage !== "question" ? "搶答已鎖定，請等候主持人開始下一題。"
+      : gameState.r4?.phase === "armed" ? "知道答案時請按搶答。"
+      : gameState.r4?.phase === "stealPending" ? "等候主持人開始搶答，按鈕已鎖定。"
       : gameState.r4?.phase === "steal" ? `由${gameState.teams[gameState.activeTeam].name}搶答。`
         : "搶答已鎖定，請留意遊戲畫面。"));
   } else if (ownsSlot) {
-    setStatus(completedMessage || "已加入隊伍。輪到你的隊伍時可使用求助錦囊。");
+    setStatus(completedMessage || "已加入隊伍。輪到你的隊伍時可使用求助錦囊。", completedError);
   } else if (slot) {
     setStatus("此隊伍位置已被佔用。請主持人釋放位置，然後掃描新的 QR 碼。");
   } else if (result && !result.accepted) {
@@ -122,38 +144,43 @@ function render() {
     setStatus(completedMessage || (claimSubmitted ? "等候遊戲畫面確認加入。" : "正在加入此隊伍…"), !!completedMessage);
   }
 
-  async function buzz() {
-    if (buzzButton.disabled) return;
-    const key = gameState.r4.questionKey;
-    buzzMessage = "";
-    buzzPending = true;
-    render();
-    try {
-      const result = await submitBuzz(key, team, tokenHash);
-      if (!result.committed) buzzMessage = "另一隊已率先搶答。";
-    } catch (error) {
-      console.error("Buzz failed:", error);
-      buzzMessage = `搶答失敗：${displayError(error)}`;
-    } finally {
-      buzzPending = false;
-      render();
-    }
-  }
-
-  buzzButton.addEventListener("click", buzz);
-
   const teamState = gameState?.teams?.[team];
-  const canChoose = ownsSlot && !busy && !pendingCommandKey && gameState?.stage === "question" && !gameState.paused
+  const canChoose = ownsSlot && !disconnected && !busy && !pendingCommandKey && gameState?.stage === "question" && !gameState.paused
     && gameState.activeTeam === team && !gameState.lifeline;
   document.querySelectorAll("[data-lifeline]").forEach(button => {
     const key = button.dataset.lifeline;
     button.disabled = !canChoose || !teamState?.lifelines?.[key] || !!gameState?.questionLifelineUsed
       || (key === "M" && !hasChoices(gameState?.currentQuestion));
+    const used = !!teamState && !teamState.lifelines?.[key];
+    button.classList.toggle("used", used);
+    button.setAttribute("aria-label", `${lifelineLabel(key)}（${used ? "已使用" : button.disabled ? "暫時不可用" : "可用"}）`);
+    const indicator = button.querySelector(".control-state");
+    if (indicator) indicator.textContent = used ? "×" : button.disabled ? "🔒" : "";
   });
   $("playerPrompt").textContent = gameState?.activeTeam === team && gameState?.stage === "question"
     ? gameState.lifeline ? "你的隊伍正在使用求助錦囊。" : "你的隊伍正在作答，如有需要可選擇可用的求助錦囊。"
     : "請等候你的隊伍作答，才可使用求助錦囊。";
 }
+
+async function buzz() {
+  if (buzzButton.disabled) return;
+  const key = gameState.r4.questionKey;
+  buzzMessage = "";
+  buzzPending = true;
+  render();
+  try {
+    const result = await submitBuzz(key, team, tokenHash);
+    if (!result.committed) buzzMessage = "另一隊已率先搶答。";
+  } catch (error) {
+    console.error("Buzz failed:", error);
+    buzzMessage = `搶答失敗：${displayError(error)}`;
+  } finally {
+    buzzPending = false;
+    render();
+  }
+}
+
+buzzButton.addEventListener("click", buzz);
 
 async function sendLifeline(lifeline) {
   if (busy || !validTeam || !gameState || !gameState.playerSlots?.[team]
@@ -176,6 +203,7 @@ async function sendLifeline(lifeline) {
     console.error("Player lifeline request failed:", error);
     pendingCommandKey = null;
     completedMessage = `錦囊請求失敗：${displayError(error)}`;
+    completedError = true;
   } finally {
     busy = false;
     render();
@@ -184,6 +212,15 @@ async function sendLifeline(lifeline) {
 
 document.querySelectorAll("[data-lifeline]").forEach(button => {
   button.addEventListener("click", () => sendLifeline(button.dataset.lifeline));
+});
+
+window.addEventListener("offline", () => {
+  networkOffline = true;
+  render();
+});
+window.addEventListener("online", () => {
+  networkOffline = false;
+  render();
 });
 
 async function start() {
@@ -204,9 +241,11 @@ async function start() {
       const previousKey = gameState?.r4?.questionKey;
       const previousGameId = gameState ? gameState.gameId || "legacy" : null;
       gameState = refreshCurrentQuestion(snapshot.val(), questionBank);
+      connectionIssue = null;
       if (previousGameId !== null && previousGameId !== (gameState?.gameId || "legacy")) {
         pendingCommandKey = null;
         completedMessage = null;
+        completedError = false;
         buzzMessage = "";
       }
       if (previousKey !== gameState?.r4?.questionKey) buzzMessage = "";
@@ -215,14 +254,14 @@ async function start() {
       render();
     }, error => {
       console.error("Player state subscription failed:", error);
-      connection.textContent = `連線錯誤：${displayError(error)}`;
-      setStatus("未能連接遊戲。", true);
+      connectionIssue = `連線錯誤：${displayError(error)} 請檢查連線並重新載入。`;
+      render();
     });
     window.setInterval(render, 250);
   } catch (error) {
     console.error("Player sign-in failed:", error);
-    connection.textContent = `登入或載入失敗：${displayError(error)}`;
-    setStatus("未能登入或載入遊戲資料，請檢查連線並重新掃描 QR 碼。", true);
+    connectionIssue = `登入或載入失敗：${displayError(error)} 請檢查連線並重新掃描 QR 碼。`;
+    render();
   }
 }
 
