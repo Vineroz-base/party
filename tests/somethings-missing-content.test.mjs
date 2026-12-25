@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { cardParts, finalOverlays, imagePathsForRound, questionHints, questionImagePath, revealAllowed } from "../js/somethings-missing-content.mjs";
 
 test("preload includes round and Final images and reveal images", () => {
@@ -13,6 +14,31 @@ test("text blanks stay hidden and all occurrences are highlighted on reveal", ()
   assert.deepEqual(cardParts(q, true).filter(p => p.answer).map(p => p.text), ["<答案>", "<答案>"]);
   const final = { text: "＿＿ ＿＿ ＿＿ ＿＿ ＿＿ ＿＿", items: ["一", "二", "三", "四", "五", "六"] };
   assert.deepEqual(cardParts(final, true, true).filter(p => p.answer).map(p => p.text), final.items);
+});
+
+test("a counted R3 blank reveals one answer and preserves surrounding text", () => {
+  const q = { text: "前段 ＿＿＿＿＿＿＿（7字） 後段", answer: "一二三四五六七" };
+  assert.deepEqual(cardParts(q, false), [{ text: q.text, answer: false }]);
+  assert.deepEqual(cardParts(q, true), [
+    { text: "前段 ", answer: false },
+    { text: q.answer, answer: true },
+    { text: " 後段", answer: false }
+  ]);
+  assert.deepEqual(cardParts({ text: "＿＿＿", answer: "𠮷日好" }, true),
+    [{ text: "", answer: false }, { text: "𠮷日好", answer: true }, { text: "", answer: false }]);
+});
+
+test("the published R3 bank has visible counts and exactly one answer per blank", async () => {
+  const bank = JSON.parse(await readFile(new URL("../questions/questions.json", import.meta.url), "utf8"));
+  for (const q of bank.rounds["3"]) {
+    assert.match(q.text, /＿{2,}（\d+字）/u, q.id);
+    const hidden = cardParts(q, false);
+    assert.equal(hidden.some(part => part.answer || part.text.includes(q.answer)), false, q.id);
+    const revealed = cardParts(q, true);
+    assert.deepEqual(revealed.filter(part => part.answer).map(part => part.text), [q.answer], q.id);
+    assert.equal(revealed.some(part => /＿|（\d+字）/u.test(part.text)), false, q.id);
+    assert.ok(q.artist && q.song, q.id);
+  }
 });
 
 test("R4 never reveals while the question is running", () => {

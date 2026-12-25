@@ -30,7 +30,7 @@ export function questionImagePath(question, revealed) {
 }
 
 export function cardParts(question, revealed, isFinal = false) {
-  const chunks = (question.text || "").split("＿＿");
+  const chunks = (question.text || "").split(/＿{2,}(?:（\d+字）)?/u);
   if (!revealed || chunks.length === 1) return [{ text: question.text || "", answer: false }];
   const answers = isFinal ? question.items || [] : [question.answer || ""];
   return chunks.flatMap((chunk, index) => index < chunks.length - 1

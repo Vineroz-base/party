@@ -40,7 +40,7 @@ The top level has `schemaVersion: 1`, a `rounds` object keyed by `"1"` through `
 
 - `id`: unique stable identifier, formatted `r{round}-q{two-digit-number}`.
 - `image`: repository-relative path to the question image.
-- `type`: `image` (the default when omitted) or `text`. Text questions use `text` instead of `image`; write each blank as `＿＿` (two full-width underscores). All blanks show the answer highlighted when revealed.
+- `type`: `image` (the default when omitted) or `text`. Text questions use `text` instead of `image`; write each blank as `＿＿` (two full-width underscores). A continuous run of full-width underscores is one blank, regardless of length; separate blanks with other text or spaces. Add an optional count directly after a blank, such as `＿＿（7字）`, to show the intended character count before reveal. Revealing replaces the whole run and its count with the highlighted answer exactly once. Separate blanks still each receive the answer; a text Final uses its six item answers in order.
 - `revealImage` for R1–R4: optional repository-relative path displayed on reveal. If omitted, the question image remains; text cards remain visible, with a reveal image behind them if supplied.
 - `answer`: short answer shown on the master page and on the game page only after reveal.
 - `choices`: array of three strings for a Multiple Choice lifeline; use an empty array when no choices are prepared.
