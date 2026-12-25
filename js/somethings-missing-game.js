@@ -50,6 +50,13 @@ let unsubscribeCommands = null;
 let unsubscribePlayerCommands = null;
 let unsubscribeBuzz = null;
 const qrCodes = { A: null, B: null };
+const roundThemes = {
+  1: "飲品／食品",
+  2: "表情符號",
+  3: "經典廣東歌詞",
+  4: "著名品牌",
+  5: "經典兒時遊戲"
+};
 let preloadedRound = null;
 let preloadedImages = [];
 let overlayQuestionKey = null;
@@ -240,13 +247,22 @@ function render() {
     }
     renderFinalOverlays(state);
   } else {
+    const theme = state.stage === "finalReady" && isFinal
+      || state.stage === "ready" && !isFinal && state.questionIndex === 0 && !state.currentQuestion
+      ? roundThemes[state.round] : null;
     elements.questionImage.removeAttribute("src");
     elements.questionImage.classList.add("hidden");
+    elements.finalOverlays.replaceChildren();
+    elements.finalOverlays.style.display = "none";
+    overlayQuestionKey = null;
     elements.questionText.classList.add("hidden");
     elements.questionText.replaceChildren();
     delete elements.questionText.dataset.fitKey;
     elements.questionHints.textContent = "";
     elements.questionHints.classList.add("hidden");
+    const emptyText = theme || "下一題將在這裏顯示";
+    if (elements.emptyQuestion.textContent !== emptyText) elements.emptyQuestion.textContent = emptyText;
+    elements.emptyQuestion.classList.toggle("round-theme", !!theme);
     elements.emptyQuestion.classList.remove("hidden");
     elements.answerReveal.classList.add("hidden");
     elements.choicePanel.replaceChildren();

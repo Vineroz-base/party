@@ -12,7 +12,13 @@ class Element {
     this.dataset = {};
     this.style = {};
     this.children = [];
-    this.classList = { add() {}, remove() {}, toggle() {}, contains() { return false; } };
+    const classes = new Set();
+    this.classList = {
+      add: name => classes.add(name),
+      remove: name => classes.delete(name),
+      toggle: (name, force = !classes.has(name)) => force ? classes.add(name) : classes.delete(name),
+      contains: name => classes.has(name)
+    };
     this.parentElement = { clientWidth: 100, clientHeight: 100 };
   }
   addEventListener() {}
@@ -92,6 +98,45 @@ test("game screen renders localized stages and preserves names and question cont
   state.final = { payout: { total: 500, guarantee: 100 }, solved: [] };
   ui.render(state);
   assert.match(ui.get("questionStatus").textContent, /終極回合獎金 \$500/);
+});
+
+test("the game card shows each theme only before its round starts", async () => {
+  const ui = await page("game");
+  const state = engine.createInitialState({}, "engine");
+  state.playerSlots = { A: {}, B: {} };
+  ui.get("finalOverlays").children = [new Element()];
+  for (const [round, theme] of [[1, "飲品／食品"], [2, "表情符號"], [3, "經典廣東歌詞"], [4, "著名品牌"], [5, "經典兒時遊戲"]]) {
+    state.round = round;
+    state.stage = round === 5 ? "finalReady" : "ready";
+    state.questionIndex = 0;
+    state.currentQuestion = round === 5 ? { id: "final", type: "text", text: "終極題目", items: [] } : null;
+    state.final = round === 5 ? { jackpot: 500, solved: [] } : null;
+    ui.render(state);
+    assert.equal(ui.get("emptyQuestion").textContent, theme);
+    assert.equal(ui.get("emptyQuestion").classList.contains("hidden"), false);
+    assert.equal(ui.get("emptyQuestion").classList.contains("round-theme"), true);
+    assert.equal(ui.get("finalOverlays").children.length, 0);
+    assert.equal(ui.get("finalOverlays").style.display, "none");
+
+    state.stage = round === 5 ? "finalPreview" : "question";
+    state.currentQuestion = { id: "q", type: "text", text: "題目內容", answer: "答案" };
+    if (round === 5) state.final = { jackpot: 500, solved: [], previewDeadline: 2000, deadline: 3000 };
+    ui.render(state);
+    assert.equal(ui.get("emptyQuestion").classList.contains("hidden"), true);
+    assert.equal(ui.get("questionText").classList.contains("hidden"), false);
+    assert.equal(ui.get("questionText").children[0].textContent, "題目內容");
+  }
+  state.round = 2;
+  state.stage = "ready";
+  state.questionIndex = 1;
+  state.currentQuestion = null;
+  ui.render(state);
+  assert.equal(ui.get("emptyQuestion").textContent, "下一題將在這裏顯示");
+  assert.equal(ui.get("emptyQuestion").classList.contains("round-theme"), false);
+  state.stage = "roundComplete";
+  state.questionIndex = 0;
+  ui.render(state);
+  assert.equal(ui.get("emptyQuestion").textContent, "下一題將在這裏顯示");
 });
 
 test("host and player render localized dynamic status", async () => {
