@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cardParts, finalOverlays, imagePathsForRound, questionImagePath, revealAllowed } from "../js/somethings-missing-content.mjs";
+import { cardParts, finalOverlays, imagePathsForRound, questionHints, questionImagePath, revealAllowed } from "../js/somethings-missing-content.mjs";
 
 test("preload includes round and Final images and reveal images", () => {
   const bank = { "1": [{ image: "q", revealImage: "a" }, { type: "text", revealImage: "a" }], final: { image: "f", revealImage: "fa" } };
@@ -19,6 +19,13 @@ test("R4 never reveals while the question is running", () => {
   assert.equal(revealAllowed({ round: 4, stage: "question", revealed: true }), false);
   assert.equal(revealAllowed({ round: 4, stage: "resolved", revealed: true }), true);
   assert.equal(revealAllowed({ round: 1, stage: "resolved", revealed: false }), false);
+});
+
+test("R3 hints are compact and optional", () => {
+  assert.equal(questionHints({ artist: "陳奕迅", song: "單車" }, 3), "歌手：陳奕迅 ｜ 歌曲：單車");
+  assert.equal(questionHints({ artist: "陳奕迅" }, 3), "歌手：陳奕迅");
+  assert.equal(questionHints({ artist: "陳奕迅", song: "單車" }, 1), "");
+  assert.equal(questionHints({}, 3), "");
 });
 
 test("reveal image replaces the question image, with fallback when missing", () => {

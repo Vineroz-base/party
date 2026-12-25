@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts" / "import-somethings-missing.py"
 FIELDS = ["id", "round", "type", "image", "revealImage", "text", "answer",
           "choiceA", "choiceB", "choiceC", "correctChoice"]
+HINT_FIELDS = FIELDS + ["artist", "song"]
 
 
 def rows():
@@ -28,13 +29,13 @@ def rows():
 
 
 class ImportTest(unittest.TestCase):
-    def run_import(self, entries):
+    def run_import(self, entries, fields=FIELDS):
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / "in.csv"
             target = Path(directory) / "out.json"
             target.write_text("unchanged", encoding="utf-8")
             with source.open("w", encoding="utf-8-sig", newline="") as stream:
-                writer = csv.DictWriter(stream, fieldnames=FIELDS)
+                writer = csv.DictWriter(stream, fieldnames=fields)
                 writer.writeheader()
                 writer.writerows(entries)
             result = subprocess.run([sys.executable, str(SCRIPT), str(source), "--output", str(target)],
@@ -53,6 +54,16 @@ class ImportTest(unittest.TestCase):
             f"questions/images/r4-q{n + 1:02}-placeholder.svg" if n != 2 else "" for n in range(6)
         ])
         self.assertNotIn("revealImage", bank["final"])
+
+    def test_optional_r3_artist_and_song_hints(self):
+        entries = rows()
+        entries[2]["artist"] = "陳奕迅"
+        entries[2]["song"] = "單車"
+        result, output = self.run_import(entries, HINT_FIELDS)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        bank = json.loads(output)
+        self.assertEqual(bank["rounds"]["3"][0]["artist"], "陳奕迅")
+        self.assertEqual(bank["rounds"]["3"][0]["song"], "單車")
 
     def test_invalid_inputs_do_not_overwrite(self):
         variants = []

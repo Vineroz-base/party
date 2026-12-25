@@ -11,6 +11,8 @@ import tempfile
 ROOT = Path(__file__).resolve().parent.parent
 COLUMNS = ("id", "round", "type", "image", "revealImage", "text", "answer",
            "choiceA", "choiceB", "choiceC", "correctChoice")
+HINT_COLUMNS = ("artist", "song")
+HINTED_COLUMNS = COLUMNS + HINT_COLUMNS
 
 
 def fail(line, message):
@@ -35,8 +37,9 @@ def convert(source):
     final_metadata = None
     with source.open(encoding="utf-8-sig", newline="") as stream:
         reader = csv.DictReader(stream, strict=True)
-        if reader.fieldnames != list(COLUMNS):
-            raise ValueError("CSV header must be exactly: " + ",".join(COLUMNS))
+        if reader.fieldnames not in (list(COLUMNS), list(HINTED_COLUMNS)):
+            raise ValueError("CSV header must be exactly: " + ",".join(COLUMNS) +
+                             " or include optional: " + ",".join(HINT_COLUMNS))
         for row in reader:
             line = reader.line_num
             if None in row or any(value is None for value in row.values()):
@@ -89,6 +92,11 @@ def convert(source):
             if row["revealImage"]:
                 item["revealImage"] = row["revealImage"]
             item["answer"] = row["answer"]
+            if rnd == "3":
+                if row.get("artist"):
+                    item["artist"] = row["artist"]
+                if row.get("song"):
+                    item["song"] = row["song"]
             if any(choices) or row["correctChoice"]:
                 if not all(choices) or len({c.casefold() for c in choices}) != 3:
                     fail(line, "supply three distinct nonempty choices or leave all choices empty")

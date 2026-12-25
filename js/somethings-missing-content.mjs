@@ -14,6 +14,17 @@ export function revealAllowed(state) {
   return !!state.revealed && !(state.round === 4 && state.stage === "question");
 }
 
+export function questionHints(question, round) {
+  if (String(round) !== "3") return "";
+  const artist = (question?.artist || "").trim();
+  const song = (question?.song || "").trim();
+  if (!artist && !song) return "";
+  const parts = [];
+  if (artist) parts.push(`歌手：${artist}`);
+  if (song) parts.push(`歌曲：${song}`);
+  return parts.join(" ｜ ");
+}
+
 export function questionImagePath(question, revealed) {
   return (revealed && question.revealImage) || question.image || "";
 }

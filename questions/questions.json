@@ -4,682 +4,1158 @@
     "1": [
       {
         "id": "r1-q01",
-        "image": "questions/images/r1-q01-placeholder.svg",
-        "answer": "Edit answer for R1 Q01",
+        "type": "image",
+        "image": "questions/images/r1-q01.jpg",
+        "revealImage": "questions/images/r1-q01-orig.jpg",
+        "answer": "津路烏龍茶",
+        "correctChoice": 0,
         "choices": [
-          "Edit answer for R1 Q01",
-          "Edit option B for R1 Q01",
-          "Edit option C for R1 Q01"
+          "津路烏龍茶",
+          "道地烏龍茶",
+          "維他烏龍茶"
         ]
       },
       {
         "id": "r1-q02",
-        "image": "questions/images/r1-q02-placeholder.svg",
-        "answer": "Edit answer for R1 Q02",
+        "type": "image",
+        "image": "questions/images/r1-q02.jpg",
+        "revealImage": "questions/images/r1-q02-orig.jpg",
+        "answer": "無花果蘋果雪梨茶",
+        "correctChoice": 1,
         "choices": [
-          "Edit answer for R1 Q02",
-          "Edit option B for R1 Q02",
-          "Edit option C for R1 Q02"
+          "羅漢果蘋果雪梨茶",
+          "無花果蘋果雪梨茶",
+          "無花果蜜棗雪梨茶"
         ]
       },
       {
         "id": "r1-q03",
-        "image": "questions/images/r1-q03-placeholder.svg",
-        "answer": "Edit answer for R1 Q03",
+        "type": "image",
+        "image": "questions/images/r1-q03.jpg",
+        "revealImage": "questions/images/r1-q03-orig.jpg",
+        "answer": "港式奶茶",
+        "correctChoice": 2,
         "choices": [
-          "Edit answer for R1 Q03",
-          "Edit option B for R1 Q03",
-          "Edit option C for R1 Q03"
+          "港式鴛鴦",
+          "香滑奶茶",
+          "港式奶茶"
         ]
       },
       {
         "id": "r1-q04",
-        "image": "questions/images/r1-q04-placeholder.svg",
-        "answer": "Edit answer for R1 Q04",
+        "type": "image",
+        "image": "questions/images/r1-q04.jpg",
+        "revealImage": "questions/images/r1-q04-orig.jpg",
+        "answer": "伊右衛門",
+        "correctChoice": 0,
         "choices": [
-          "Edit answer for R1 Q04",
-          "Edit option B for R1 Q04",
-          "Edit option C for R1 Q04"
+          "伊右衛門",
+          "宇治綠茶",
+          "京都抹茶"
         ]
       },
       {
         "id": "r1-q05",
-        "image": "questions/images/r1-q05-placeholder.svg",
-        "answer": "Edit answer for R1 Q05",
+        "type": "image",
+        "image": "questions/images/r1-q05.jpg",
+        "revealImage": "questions/images/r1-q05-orig.jpg",
+        "answer": "咸青檸",
+        "correctChoice": 1,
         "choices": [
-          "Edit answer for R1 Q05",
-          "Edit option B for R1 Q05",
-          "Edit option C for R1 Q05"
+          "鹹檸七",
+          "咸青檸",
+          "青檸茶"
         ]
       },
       {
         "id": "r1-q06",
-        "image": "questions/images/r1-q06-placeholder.svg",
-        "answer": "Edit answer for R1 Q06",
+        "type": "image",
+        "image": "questions/images/r1-q06.jpg",
+        "revealImage": "questions/images/r1-q06-orig.jpg",
+        "answer": "夏枯草",
+        "correctChoice": 2,
         "choices": [
-          "Edit answer for R1 Q06",
-          "Edit option B for R1 Q06",
-          "Edit option C for R1 Q06"
+          "雞骨草",
+          "五花茶",
+          "夏枯草"
         ]
       },
       {
         "id": "r1-q07",
-        "image": "questions/images/r1-q07-placeholder.svg",
-        "answer": "Edit answer for R1 Q07",
+        "type": "image",
+        "image": "questions/images/r1-q07.jpg",
+        "revealImage": "questions/images/r1-q07-orig.jpg",
+        "answer": "袋鼠牌精選絲苗",
+        "correctChoice": 0,
         "choices": [
-          "Edit answer for R1 Q07",
-          "Edit option B for R1 Q07",
-          "Edit option C for R1 Q07"
+          "袋鼠牌精選絲苗",
+          "金象牌精選絲苗",
+          "金鳳牌精選絲苗"
         ]
       },
       {
         "id": "r1-q08",
-        "image": "questions/images/r1-q08-placeholder.svg",
-        "answer": "Edit answer for R1 Q08",
+        "type": "image",
+        "image": "questions/images/r1-q08.jpg",
+        "revealImage": "questions/images/r1-q08-orig.jpg",
+        "answer": "頂上茉莉香米",
+        "correctChoice": 1,
         "choices": [
-          "Edit answer for R1 Q08",
-          "Edit option B for R1 Q08",
-          "Edit option C for R1 Q08"
+          "頂級茉莉香米",
+          "頂上茉莉香米",
+          "泰國茉莉香米"
         ]
       },
       {
         "id": "r1-q09",
-        "image": "questions/images/r1-q09-placeholder.svg",
-        "answer": "Edit answer for R1 Q09",
+        "type": "image",
+        "image": "questions/images/r1-q09.jpg",
+        "revealImage": "questions/images/r1-q09-orig.jpg",
+        "answer": "貴族米",
+        "correctChoice": 2,
         "choices": [
-          "Edit answer for R1 Q09",
-          "Edit option B for R1 Q09",
-          "Edit option C for R1 Q09"
+          "珍珠米",
+          "御膳米",
+          "貴族米"
         ]
       },
       {
         "id": "r1-q10",
-        "image": "questions/images/r1-q10-placeholder.svg",
-        "answer": "Edit answer for R1 Q10",
+        "type": "image",
+        "image": "questions/images/r1-q10.jpg",
+        "revealImage": "questions/images/r1-q10-orig.jpg",
+        "answer": "金鳳紅米",
+        "correctChoice": 0,
         "choices": [
-          "Edit answer for R1 Q10",
-          "Edit option B for R1 Q10",
-          "Edit option C for R1 Q10"
+          "金鳳紅米",
+          "金象紅米",
+          "三象紅米"
         ]
       },
       {
         "id": "r1-q11",
-        "image": "questions/images/r1-q11-placeholder.svg",
-        "answer": "Edit answer for R1 Q11",
+        "type": "image",
+        "image": "questions/images/r1-q11.jpg",
+        "revealImage": "questions/images/r1-q11-orig.jpg",
+        "answer": "五香肉丁",
+        "correctChoice": 1,
         "choices": [
-          "Edit answer for R1 Q11",
-          "Edit option B for R1 Q11",
-          "Edit option C for R1 Q11"
+          "香辣肉丁",
+          "五香肉丁",
+          "麻辣肉丁"
         ]
       },
       {
         "id": "r1-q12",
-        "image": "questions/images/r1-q12-placeholder.svg",
-        "answer": "Edit answer for R1 Q12",
+        "type": "image",
+        "image": "questions/images/r1-q12.jpg",
+        "revealImage": "questions/images/r1-q12-orig.jpg",
+        "answer": "忌廉雞肉蘑菇湯",
+        "correctChoice": 2,
         "choices": [
-          "Edit answer for R1 Q12",
-          "Edit option B for R1 Q12",
-          "Edit option C for R1 Q12"
+          "忌廉牛肉蘑菇湯",
+          "忌廉雞肉粟米湯",
+          "忌廉雞肉蘑菇湯"
         ]
       },
       {
         "id": "r1-q13",
-        "image": "questions/images/r1-q13-placeholder.svg",
-        "answer": "Edit answer for R1 Q13",
+        "type": "image",
+        "image": "questions/images/r1-q13.jpg",
+        "revealImage": "questions/images/r1-q13-orig.jpg",
+        "answer": "金牌鮮茄汁焗豆",
+        "correctChoice": 0,
         "choices": [
-          "Edit answer for R1 Q13",
-          "Edit option B for R1 Q13",
-          "Edit option C for R1 Q13"
+          "金牌鮮茄汁焗豆",
+          "金牌香草汁焗豆",
+          "金牌意式汁焗豆"
         ]
       },
       {
         "id": "r1-q14",
-        "image": "questions/images/r1-q14-placeholder.svg",
-        "answer": "Edit answer for R1 Q14",
+        "type": "image",
+        "image": "questions/images/r1-q14.jpg",
+        "revealImage": "questions/images/r1-q14-orig.jpg",
+        "answer": "豆豉鯪魚罐頭",
+        "correctChoice": 1,
         "choices": [
-          "Edit answer for R1 Q14",
-          "Edit option B for R1 Q14",
-          "Edit option C for R1 Q14"
+          "辣椒鯪魚罐頭",
+          "豆豉鯪魚罐頭",
+          "五香鯪魚罐頭"
         ]
       },
       {
         "id": "r1-q15",
-        "image": "questions/images/r1-q15-placeholder.svg",
-        "answer": "Edit answer for R1 Q15",
+        "type": "image",
+        "image": "questions/images/r1-q15.jpg",
+        "revealImage": "questions/images/r1-q15-orig.jpg",
+        "answer": "火腿豬肉",
+        "correctChoice": 2,
         "choices": [
-          "Edit answer for R1 Q15",
-          "Edit option B for R1 Q15",
-          "Edit option C for R1 Q15"
+          "午餐豬肉",
+          "煙燻豬肉",
+          "火腿豬肉"
         ]
       },
       {
         "id": "r1-q16",
-        "image": "questions/images/r1-q16-placeholder.svg",
-        "answer": "Edit answer for R1 Q16",
+        "type": "image",
+        "image": "questions/images/r1-q16.jpg",
+        "revealImage": "questions/images/r1-q16-orig.jpg",
+        "answer": "香甜蕃茄",
+        "correctChoice": 0,
         "choices": [
-          "Edit answer for R1 Q16",
-          "Edit option B for R1 Q16",
-          "Edit option C for R1 Q16"
+          "香甜蕃茄",
+          "香濃蕃茄",
+          "意式蕃茄"
         ]
       },
       {
         "id": "r1-q17",
-        "image": "questions/images/r1-q17-placeholder.svg",
-        "answer": "Edit answer for R1 Q17",
+        "type": "image",
+        "image": "questions/images/r1-q17.jpg",
+        "revealImage": "questions/images/r1-q17-orig.jpg",
+        "answer": "香蔥味梳打餅乾",
+        "correctChoice": 1,
         "choices": [
-          "Edit answer for R1 Q17",
-          "Edit option B for R1 Q17",
-          "Edit option C for R1 Q17"
+          "芝士味梳打餅乾",
+          "香蔥味梳打餅乾",
+          "原味香梳打餅乾"
         ]
       },
       {
         "id": "r1-q18",
-        "image": "questions/images/r1-q18-placeholder.svg",
-        "answer": "Edit answer for R1 Q18",
+        "type": "image",
+        "image": "questions/images/r1-q18.jpg",
+        "revealImage": "questions/images/r1-q18-orig.jpg",
+        "answer": "粟一燒",
+        "correctChoice": 2,
         "choices": [
-          "Edit answer for R1 Q18",
-          "Edit option B for R1 Q18",
-          "Edit option C for R1 Q18"
+          "蝦一燒",
+          "薯一燒",
+          "粟一燒"
         ]
       },
       {
         "id": "r1-q19",
-        "image": "questions/images/r1-q19-placeholder.svg",
-        "answer": "Edit answer for R1 Q19",
+        "type": "image",
+        "image": "questions/images/r1-q19.jpg",
+        "revealImage": "questions/images/r1-q19-orig.jpg",
+        "answer": "印尼蝦片",
+        "correctChoice": 0,
         "choices": [
-          "Edit answer for R1 Q19",
-          "Edit option B for R1 Q19",
-          "Edit option C for R1 Q19"
+          "印尼蝦片",
+          "泰式蝦片",
+          "香辣蝦片"
         ]
       },
       {
         "id": "r1-q20",
-        "image": "questions/images/r1-q20-placeholder.svg",
-        "answer": "Edit answer for R1 Q20",
+        "type": "image",
+        "image": "questions/images/r1-q20.jpg",
+        "revealImage": "questions/images/r1-q20-orig.jpg",
+        "answer": "嘉頓香蔥薄餅",
+        "correctChoice": 1,
         "choices": [
-          "Edit answer for R1 Q20",
-          "Edit option B for R1 Q20",
-          "Edit option C for R1 Q20"
+          "嘉頓芝士薄餅",
+          "嘉頓香蔥薄餅",
+          "嘉頓原味薄餅"
+        ]
+      },
+      {
+        "id": "r1-q21",
+        "type": "image",
+        "image": "questions/images/r1-q21.jpg",
+        "revealImage": "questions/images/r1-q21-orig.jpg",
+        "answer": "無核提子乾",
+        "correctChoice": 2,
+        "choices": [
+          "無核西梅乾",
+          "無核杏脯乾",
+          "無核提子乾"
+        ]
+      },
+      {
+        "id": "r1-q22",
+        "type": "image",
+        "image": "questions/images/r1-q22.jpg",
+        "revealImage": "questions/images/r1-q22-orig.jpg",
+        "answer": "原粒鹽焗杏仁",
+        "correctChoice": 0,
+        "choices": [
+          "原粒鹽焗杏仁",
+          "原粒蜜糖杏仁",
+          "原粒煙燻杏仁"
+        ]
+      },
+      {
+        "id": "r1-q23",
+        "type": "image",
+        "image": "questions/images/r1-q23.jpg",
+        "revealImage": "questions/images/r1-q23-orig.jpg",
+        "answer": "即食燕麥片",
+        "correctChoice": 1,
+        "choices": [
+          "快熟燕麥片",
+          "即食燕麥片",
+          "有機燕麥片"
+        ]
+      },
+      {
+        "id": "r1-q24",
+        "type": "image",
+        "image": "questions/images/r1-q24.jpg",
+        "revealImage": "questions/images/r1-q24-orig.jpg",
+        "answer": "原味玉米片",
+        "correctChoice": 2,
+        "choices": [
+          "蜜糖玉米片",
+          "朱古力米片",
+          "原味玉米片"
+        ]
+      },
+      {
+        "id": "r1-q25",
+        "type": "image",
+        "image": "questions/images/r1-q25.jpg",
+        "revealImage": "questions/images/r1-q25-orig.jpg",
+        "answer": "百花蜜",
+        "correctChoice": 0,
+        "choices": [
+          "百花蜜",
+          "龍眼蜜",
+          "荔枝蜜"
+        ]
+      },
+      {
+        "id": "r1-q26",
+        "type": "image",
+        "image": "questions/images/r1-q26.jpg",
+        "revealImage": "questions/images/r1-q26-orig.jpg",
+        "answer": "班蘭咖吔",
+        "correctChoice": 1,
+        "choices": [
+          "椰香咖吔",
+          "班蘭咖吔",
+          "原味咖吔"
+        ]
+      },
+      {
+        "id": "r1-q27",
+        "type": "image",
+        "image": "questions/images/r1-q27.jpg",
+        "revealImage": "questions/images/r1-q27-orig.jpg",
+        "answer": "綠豆霸",
+        "correctChoice": 2,
+        "choices": [
+          "紅豆霸",
+          "黑豆霸",
+          "綠豆霸"
+        ]
+      },
+      {
+        "id": "r1-q28",
+        "type": "image",
+        "image": "questions/images/r1-q28.jpg",
+        "revealImage": "questions/images/r1-q28-orig.jpg",
+        "answer": "奇脆批",
+        "correctChoice": 0,
+        "choices": [
+          "奇脆批",
+          "古力批",
+          "香脆批"
+        ]
+      },
+      {
+        "id": "r1-q29",
+        "type": "image",
+        "image": "questions/images/r1-q29.jpg",
+        "revealImage": "questions/images/r1-q29-orig.jpg",
+        "answer": "濃郁回甘",
+        "correctChoice": 1,
+        "choices": [
+          "香醇回甘",
+          "濃郁回甘",
+          "甘香順滑"
+        ]
+      },
+      {
+        "id": "r1-q30",
+        "type": "image",
+        "image": "questions/images/r1-q30.jpg",
+        "revealImage": "questions/images/r1-q30-orig.jpg",
+        "answer": "外脆內滑",
+        "correctChoice": 2,
+        "choices": [
+          "外香內軟",
+          "香脆可口",
+          "外脆內滑"
         ]
       }
     ],
     "2": [
       {
         "id": "r2-q01",
-        "image": "questions/images/r2-q01-placeholder.svg",
-        "answer": "Edit answer for R2 Q01",
+        "type": "image",
+        "image": "questions/images/r2-q01.jpg",
+        "revealImage": "questions/images/r2-q01-orig.jpg",
+        "answer": "頭髮",
+        "correctChoice": 0,
         "choices": [
-          "Edit answer for R2 Q01",
-          "Edit option B for R2 Q01",
-          "Edit option C for R2 Q01"
+          "頭髮",
+          "眉毛",
+          "帽子"
         ]
       },
       {
         "id": "r2-q02",
-        "image": "questions/images/r2-q02-placeholder.svg",
-        "answer": "Edit answer for R2 Q02",
+        "type": "image",
+        "image": "questions/images/r2-q02.jpg",
+        "revealImage": "questions/images/r2-q02-orig.jpg",
+        "answer": "放大鏡",
+        "correctChoice": 1,
         "choices": [
-          "Edit answer for R2 Q02",
-          "Edit option B for R2 Q02",
-          "Edit option C for R2 Q02"
+          "眼鏡",
+          "放大鏡",
+          "望遠鏡"
         ]
       },
       {
         "id": "r2-q03",
-        "image": "questions/images/r2-q03-placeholder.svg",
-        "answer": "Edit answer for R2 Q03",
+        "type": "image",
+        "image": "questions/images/r2-q03.jpg",
+        "revealImage": "questions/images/r2-q03-orig.jpg",
+        "answer": "魔法杖",
+        "correctChoice": 2,
         "choices": [
-          "Edit answer for R2 Q03",
-          "Edit option B for R2 Q03",
-          "Edit option C for R2 Q03"
+          "魔法書",
+          "水晶球",
+          "魔法杖"
         ]
       },
       {
         "id": "r2-q04",
-        "image": "questions/images/r2-q04-placeholder.svg",
-        "answer": "Edit answer for R2 Q04",
+        "type": "image",
+        "image": "questions/images/r2-q04.jpg",
+        "revealImage": "questions/images/r2-q04-orig.jpg",
+        "answer": "紅中",
+        "correctChoice": 0,
         "choices": [
-          "Edit answer for R2 Q04",
-          "Edit option B for R2 Q04",
-          "Edit option C for R2 Q04"
+          "紅中",
+          "發財",
+          "白板"
         ]
       },
       {
         "id": "r2-q05",
-        "image": "questions/images/r2-q05-placeholder.svg",
-        "answer": "Edit answer for R2 Q05",
+        "type": "image",
+        "image": "questions/images/r2-q05.jpg",
+        "revealImage": "questions/images/r2-q05-orig.jpg",
+        "answer": "叉",
+        "correctChoice": 1,
         "choices": [
-          "Edit answer for R2 Q05",
-          "Edit option B for R2 Q05",
-          "Edit option C for R2 Q05"
+          "筷子",
+          "叉",
+          "湯匙"
         ]
       },
       {
         "id": "r2-q06",
-        "image": "questions/images/r2-q06-placeholder.svg",
-        "answer": "Edit answer for R2 Q06",
+        "type": "image",
+        "image": "questions/images/r2-q06.jpg",
+        "revealImage": "questions/images/r2-q06-orig.jpg",
+        "answer": "眉毛",
+        "correctChoice": 2,
         "choices": [
-          "Edit answer for R2 Q06",
-          "Edit option B for R2 Q06",
-          "Edit option C for R2 Q06"
+          "警察帽",
+          "徽章",
+          "眉毛"
         ]
       },
       {
         "id": "r2-q07",
-        "image": "questions/images/r2-q07-placeholder.svg",
-        "answer": "Edit answer for R2 Q07",
+        "type": "image",
+        "image": "questions/images/r2-q07.jpg",
+        "revealImage": "questions/images/r2-q07-orig.jpg",
+        "answer": "劍",
+        "correctChoice": 0,
         "choices": [
-          "Edit answer for R2 Q07",
-          "Edit option B for R2 Q07",
-          "Edit option C for R2 Q07"
+          "劍",
+          "飛鏢",
+          "匕首"
         ]
       },
       {
         "id": "r2-q08",
-        "image": "questions/images/r2-q08-placeholder.svg",
-        "answer": "Edit answer for R2 Q08",
+        "type": "image",
+        "image": "questions/images/r2-q08.jpg",
+        "revealImage": "questions/images/r2-q08-orig.jpg",
+        "answer": "魚生",
+        "correctChoice": 1,
         "choices": [
-          "Edit answer for R2 Q08",
-          "Edit option B for R2 Q08",
-          "Edit option C for R2 Q08"
+          "飯團",
+          "魚生",
+          "紫菜"
         ]
       },
       {
         "id": "r2-q09",
-        "image": "questions/images/r2-q09-placeholder.svg",
-        "answer": "Edit answer for R2 Q09",
+        "type": "image",
+        "image": "questions/images/r2-q09.jpg",
+        "revealImage": "questions/images/r2-q09-orig.jpg",
+        "answer": "手",
+        "correctChoice": 2,
         "choices": [
-          "Edit answer for R2 Q09",
-          "Edit option B for R2 Q09",
-          "Edit option C for R2 Q09"
+          "頭髮",
+          "皇冠",
+          "手"
         ]
       },
       {
         "id": "r2-q10",
-        "image": "questions/images/r2-q10-placeholder.svg",
-        "answer": "Edit answer for R2 Q10",
+        "type": "image",
+        "image": "questions/images/r2-q10.jpg",
+        "revealImage": "questions/images/r2-q10-orig.jpg",
+        "answer": "剪刀",
+        "correctChoice": 0,
         "choices": [
-          "Edit answer for R2 Q10",
-          "Edit option B for R2 Q10",
-          "Edit option C for R2 Q10"
+          "剪刀",
+          "梳",
+          "髮夾"
         ]
       },
       {
         "id": "r2-q11",
-        "image": "questions/images/r2-q11-placeholder.svg",
-        "answer": "Edit answer for R2 Q11",
+        "type": "image",
+        "image": "questions/images/r2-q11.jpg",
+        "revealImage": "questions/images/r2-q11-orig.jpg",
+        "answer": "士巴拿",
+        "correctChoice": 1,
         "choices": [
-          "Edit answer for R2 Q11",
-          "Edit option B for R2 Q11",
-          "Edit option C for R2 Q11"
+          "錘仔",
+          "士巴拿",
+          "螺絲批"
         ]
       },
       {
         "id": "r2-q12",
-        "image": "questions/images/r2-q12-placeholder.svg",
-        "answer": "Edit answer for R2 Q12",
+        "type": "image",
+        "image": "questions/images/r2-q12.jpg",
+        "revealImage": "questions/images/r2-q12-orig.jpg",
+        "answer": "耳朵",
+        "correctChoice": 2,
         "choices": [
-          "Edit answer for R2 Q12",
-          "Edit option B for R2 Q12",
-          "Edit option C for R2 Q12"
+          "眼鏡",
+          "頭盔",
+          "耳朵"
         ]
       },
       {
         "id": "r2-q13",
-        "image": "questions/images/r2-q13-placeholder.svg",
-        "answer": "Edit answer for R2 Q13",
+        "type": "image",
+        "image": "questions/images/r2-q13.jpg",
+        "revealImage": "questions/images/r2-q13-orig.jpg",
+        "answer": "咪高峰",
+        "correctChoice": 0,
         "choices": [
-          "Edit answer for R2 Q13",
-          "Edit option B for R2 Q13",
-          "Edit option C for R2 Q13"
+          "咪高峰",
+          "耳機",
+          "喇叭"
         ]
       },
       {
         "id": "r2-q14",
-        "image": "questions/images/r2-q14-placeholder.svg",
-        "answer": "Edit answer for R2 Q14",
+        "type": "image",
+        "image": "questions/images/r2-q14.jpg",
+        "revealImage": "questions/images/r2-q14-orig.jpg",
+        "answer": "鎚",
+        "correctChoice": 1,
         "choices": [
-          "Edit answer for R2 Q14",
-          "Edit option B for R2 Q14",
-          "Edit option C for R2 Q14"
+          "鉗",
+          "鎚",
+          "螺絲批"
         ]
       },
       {
         "id": "r2-q15",
-        "image": "questions/images/r2-q15-placeholder.svg",
-        "answer": "Edit answer for R2 Q15",
+        "type": "image",
+        "image": "questions/images/r2-q15.jpg",
+        "revealImage": "questions/images/r2-q15-orig.jpg",
+        "answer": "花束",
+        "correctChoice": 2,
         "choices": [
-          "Edit answer for R2 Q15",
-          "Edit option B for R2 Q15",
-          "Edit option C for R2 Q15"
+          "頭紗",
+          "皇冠",
+          "花束"
         ]
       },
       {
         "id": "r2-q16",
-        "image": "questions/images/r2-q16-placeholder.svg",
-        "answer": "Edit answer for R2 Q16",
+        "type": "image",
+        "image": "questions/images/r2-q16.jpg",
+        "revealImage": "questions/images/r2-q16-orig.jpg",
+        "answer": "黑板",
+        "correctChoice": 0,
         "choices": [
-          "Edit answer for R2 Q16",
-          "Edit option B for R2 Q16",
-          "Edit option C for R2 Q16"
+          "黑板",
+          "書本",
+          "粉筆"
         ]
       },
       {
         "id": "r2-q17",
-        "image": "questions/images/r2-q17-placeholder.svg",
-        "answer": "Edit answer for R2 Q17",
+        "type": "image",
+        "image": "questions/images/r2-q17.jpg",
+        "revealImage": "questions/images/r2-q17-orig.jpg",
+        "answer": "煲呔",
+        "correctChoice": 1,
         "choices": [
-          "Edit answer for R2 Q17",
-          "Edit option B for R2 Q17",
-          "Edit option C for R2 Q17"
+          "頸鏈",
+          "煲呔",
+          "領帶"
         ]
       },
       {
         "id": "r2-q18",
-        "image": "questions/images/r2-q18-placeholder.svg",
-        "answer": "Edit answer for R2 Q18",
+        "type": "image",
+        "image": "questions/images/r2-q18.jpg",
+        "revealImage": "questions/images/r2-q18-orig.jpg",
+        "answer": "心心",
+        "correctChoice": 2,
         "choices": [
-          "Edit answer for R2 Q18",
-          "Edit option B for R2 Q18",
-          "Edit option C for R2 Q18"
+          "眼淚",
+          "星星",
+          "心心"
         ]
       },
       {
         "id": "r2-q19",
-        "image": "questions/images/r2-q19-placeholder.svg",
-        "answer": "Edit answer for R2 Q19",
+        "type": "image",
+        "image": "questions/images/r2-q19.jpg",
+        "revealImage": "questions/images/r2-q19-orig.jpg",
+        "answer": "牙齒",
+        "correctChoice": 0,
         "choices": [
-          "Edit answer for R2 Q19",
-          "Edit option B for R2 Q19",
-          "Edit option C for R2 Q19"
+          "牙齒",
+          "舌頭",
+          "獠牙"
         ]
       },
       {
         "id": "r2-q20",
-        "image": "questions/images/r2-q20-placeholder.svg",
-        "answer": "Edit answer for R2 Q20",
+        "type": "image",
+        "image": "questions/images/r2-q20.jpg",
+        "revealImage": "questions/images/r2-q20-orig.jpg",
+        "answer": "鑽石",
+        "correctChoice": 1,
         "choices": [
-          "Edit answer for R2 Q20",
-          "Edit option B for R2 Q20",
-          "Edit option C for R2 Q20"
+          "珍珠",
+          "鑽石",
+          "紅寶石"
+        ]
+      },
+      {
+        "id": "r2-q21",
+        "type": "image",
+        "image": "questions/images/r2-q21.jpg",
+        "revealImage": "questions/images/r2-q21-orig.jpg",
+        "answer": "兩點",
+        "correctChoice": 2,
+        "choices": [
+          "一點",
+          "三點",
+          "兩點"
+        ]
+      },
+      {
+        "id": "r2-q22",
+        "type": "image",
+        "image": "questions/images/r2-q22.jpg",
+        "revealImage": "questions/images/r2-q22-orig.jpg",
+        "answer": "木匙羹",
+        "correctChoice": 0,
+        "choices": [
+          "木匙羹",
+          "鍋鏟",
+          "湯勺"
+        ]
+      },
+      {
+        "id": "r2-q23",
+        "type": "image",
+        "image": "questions/images/r2-q23.jpg",
+        "revealImage": "questions/images/r2-q23-orig.jpg",
+        "answer": "小丑",
+        "correctChoice": 1,
+        "choices": [
+          "魔術師",
+          "小丑",
+          "雜技員"
+        ]
+      },
+      {
+        "id": "r2-q24",
+        "type": "image",
+        "image": "questions/images/r2-q24.jpg",
+        "revealImage": "questions/images/r2-q24-orig.jpg",
+        "answer": "筷子",
+        "correctChoice": 2,
+        "choices": [
+          "叉",
+          "湯匙",
+          "筷子"
+        ]
+      },
+      {
+        "id": "r2-q25",
+        "type": "image",
+        "image": "questions/images/r2-q25.jpg",
+        "revealImage": "questions/images/r2-q25-orig.jpg",
+        "answer": "籃球",
+        "correctChoice": 0,
+        "choices": [
+          "籃球",
+          "足球",
+          "排球"
         ]
       }
     ],
     "3": [
       {
         "id": "r3-q01",
-        "image": "questions/images/r3-q01-placeholder.svg",
-        "answer": "Edit answer for R3 Q01",
+        "type": "text",
+        "text": "難離難捨想抱緊些 ＿＿＿＿＿＿＿＿",
+        "answer": "茫茫人生好像荒野",
+        "artist": "陳奕迅",
+        "song": "單車",
+        "correctChoice": 0,
         "choices": [
-          "Edit answer for R3 Q01",
-          "Edit option B for R3 Q01",
-          "Edit option C for R3 Q01"
+          "茫茫人生好像荒野",
+          "漫漫長路仍在眼前",
+          "茫茫人海不見終點"
         ]
       },
       {
         "id": "r3-q02",
-        "image": "questions/images/r3-q02-placeholder.svg",
-        "answer": "Edit answer for R3 Q02",
+        "type": "text",
+        "text": "能讓我們 ＿＿＿＿＿",
+        "answer": "滿足到落淚",
+        "artist": "陳奕迅",
+        "song": "人來人往",
+        "correctChoice": 1,
         "choices": [
-          "Edit answer for R3 Q02",
-          "Edit option B for R3 Q02",
-          "Edit option C for R3 Q02"
+          "快樂到忘形",
+          "滿足到落淚",
+          "幸福到天明"
         ]
       },
       {
         "id": "r3-q03",
-        "image": "questions/images/r3-q03-placeholder.svg",
-        "answer": "Edit answer for R3 Q03",
+        "type": "text",
+        "text": "到這日才發現 ＿＿＿＿＿＿",
+        "answer": "曾呼吸過空氣",
+        "artist": "陳奕迅",
+        "song": "明年今日",
+        "correctChoice": 2,
         "choices": [
-          "Edit answer for R3 Q03",
-          "Edit option B for R3 Q03",
-          "Edit option C for R3 Q03"
+          "曾經走過這裏",
+          "還能記得當初",
+          "曾呼吸過空氣"
         ]
       },
       {
         "id": "r3-q04",
-        "image": "questions/images/r3-q04-placeholder.svg",
-        "answer": "Edit answer for R3 Q04",
+        "type": "text",
+        "text": "多好玩的東西 ＿＿＿＿＿",
+        "answer": "早晚會放低",
+        "artist": "陳奕迅",
+        "song": "夕陽無限好",
+        "correctChoice": 0,
         "choices": [
-          "Edit answer for R3 Q04",
-          "Edit option B for R3 Q04",
-          "Edit option C for R3 Q04"
+          "早晚會放低",
+          "總會再記起",
+          "終究會遠離"
         ]
       },
       {
         "id": "r3-q05",
-        "image": "questions/images/r3-q05-placeholder.svg",
-        "answer": "Edit answer for R3 Q05",
+        "type": "text",
+        "text": "恨我 ＿＿＿＿＿＿＿ 慢慢的心淡",
+        "answer": "對你以半年時間",
+        "artist": "容祖兒",
+        "song": "心淡",
+        "correctChoice": 1,
         "choices": [
-          "Edit answer for R3 Q05",
-          "Edit option B for R3 Q05",
-          "Edit option C for R3 Q05"
+          "讓我用一生時間",
+          "對你以半年時間",
+          "為你花多少時間"
         ]
       },
       {
         "id": "r3-q06",
-        "image": "questions/images/r3-q06-placeholder.svg",
-        "answer": "Edit answer for R3 Q06",
+        "type": "text",
+        "text": "不因氣壓搖擺 ＿＿＿＿＿＿",
+        "answer": "只因有你擁戴",
+        "artist": "容祖兒",
+        "song": "我的驕傲",
+        "correctChoice": 2,
         "choices": [
-          "Edit answer for R3 Q06",
-          "Edit option B for R3 Q06",
-          "Edit option C for R3 Q06"
+          "只想與你同在",
+          "只因夢想存在",
+          "只因有你擁戴"
         ]
       },
       {
         "id": "r3-q07",
-        "image": "questions/images/r3-q07-placeholder.svg",
-        "answer": "Edit answer for R3 Q07",
+        "type": "text",
+        "text": "我也可暢遊異國 ＿＿＿＿",
+        "answer": "放心吃喝",
+        "artist": "楊千嬅",
+        "song": "再見二丁目",
+        "correctChoice": 0,
         "choices": [
-          "Edit answer for R3 Q07",
-          "Edit option B for R3 Q07",
-          "Edit option C for R3 Q07"
+          "放心吃喝",
+          "開心唱歌",
+          "隨心起舞"
         ]
       },
       {
         "id": "r3-q08",
-        "image": "questions/images/r3-q08-placeholder.svg",
-        "answer": "Edit answer for R3 Q08",
+        "type": "text",
+        "text": "我沒有溫柔 ＿＿＿＿＿＿＿",
+        "answer": "唯獨有這點英勇",
+        "artist": "楊千嬅",
+        "song": "勇",
+        "correctChoice": 1,
         "choices": [
-          "Edit answer for R3 Q08",
-          "Edit option B for R3 Q08",
-          "Edit option C for R3 Q08"
+          "仍然有我的堅持",
+          "唯獨有這點英勇",
+          "只有一顆真心在"
         ]
       },
       {
         "id": "r3-q09",
-        "image": "questions/images/r3-q09-placeholder.svg",
-        "answer": "Edit answer for R3 Q09",
+        "type": "text",
+        "text": "祈求天父 ＿＿＿＿＿＿",
+        "answer": "做十分鐘好人",
+        "artist": "楊千嬅",
+        "song": "少女的祈禱",
+        "correctChoice": 2,
         "choices": [
-          "Edit answer for R3 Q09",
-          "Edit option B for R3 Q09",
-          "Edit option C for R3 Q09"
+          "讓我再見一面",
+          "賜我一天好運",
+          "做十分鐘好人"
         ]
       },
       {
         "id": "r3-q10",
-        "image": "questions/images/r3-q10-placeholder.svg",
-        "answer": "Edit answer for R3 Q10",
+        "type": "text",
+        "text": "青春彷彿 ＿＿＿＿＿＿",
+        "answer": "因我愛你開始",
+        "artist": "楊千嬅",
+        "song": "小城大事",
+        "correctChoice": 0,
         "choices": [
-          "Edit answer for R3 Q10",
-          "Edit option B for R3 Q10",
-          "Edit option C for R3 Q10"
+          "因我愛你開始",
+          "從那一天開始",
+          "因你出現改變"
         ]
       },
       {
         "id": "r3-q11",
-        "image": "questions/images/r3-q11-placeholder.svg",
-        "answer": "Edit answer for R3 Q11",
+        "type": "text",
+        "text": "連沒有 ＿＿ 都不介意",
+        "answer": "幸福",
+        "artist": "楊千嬅",
+        "song": "野孩子",
+        "correctChoice": 1,
         "choices": [
-          "Edit answer for R3 Q11",
-          "Edit option B for R3 Q11",
-          "Edit option C for R3 Q11"
+          "快樂",
+          "幸福",
+          "希望"
         ]
       },
       {
         "id": "r3-q12",
-        "image": "questions/images/r3-q12-placeholder.svg",
-        "answer": "Edit answer for R3 Q12",
+        "type": "text",
+        "text": "別再做情人 ＿＿＿＿＿＿ 不做情人",
+        "answer": "做隻貓做隻狗",
+        "artist": "古巨基",
+        "song": "愛與誠",
+        "correctChoice": 2,
         "choices": [
-          "Edit answer for R3 Q12",
-          "Edit option B for R3 Q12",
-          "Edit option C for R3 Q12"
+          "做個夢做個伴",
+          "做朋友做知己",
+          "做隻貓做隻狗"
         ]
       },
       {
         "id": "r3-q13",
-        "image": "questions/images/r3-q13-placeholder.svg",
-        "answer": "Edit answer for R3 Q13",
+        "type": "text",
+        "text": "你近來又 ＿＿＿",
+        "answer": "再有空",
+        "artist": "古巨基",
+        "song": "必殺技",
+        "correctChoice": 0,
         "choices": [
-          "Edit answer for R3 Q13",
-          "Edit option B for R3 Q13",
-          "Edit option C for R3 Q13"
+          "再有空",
+          "太匆忙",
+          "沒回音"
         ]
       },
       {
         "id": "r3-q14",
-        "image": "questions/images/r3-q14-placeholder.svg",
-        "answer": "Edit answer for R3 Q14",
+        "type": "text",
+        "text": "莫非多一分 ＿＿ 才值得分享我的一切",
+        "answer": "秀麗",
+        "artist": "鄭秀文",
+        "song": "終生美麗",
+        "correctChoice": 1,
         "choices": [
-          "Edit answer for R3 Q14",
-          "Edit option B for R3 Q14",
-          "Edit option C for R3 Q14"
+          "美貌",
+          "秀麗",
+          "氣質"
         ]
       },
       {
         "id": "r3-q15",
-        "image": "questions/images/r3-q15-placeholder.svg",
-        "answer": "Edit answer for R3 Q15",
+        "type": "text",
+        "text": "將平凡 成為 ＿＿ 的帆",
+        "answer": "迎風",
+        "artist": "陳慧琳",
+        "song": "花花宇宙",
+        "correctChoice": 2,
         "choices": [
-          "Edit answer for R3 Q15",
-          "Edit option B for R3 Q15",
-          "Edit option C for R3 Q15"
+          "逆風",
+          "順風",
+          "迎風"
         ]
       },
       {
         "id": "r3-q16",
-        "image": "questions/images/r3-q16-placeholder.svg",
-        "answer": "Edit answer for R3 Q16",
+        "type": "text",
+        "text": "誰人又為 ＿＿ 憂愁",
+        "answer": "天使",
+        "artist": "梁漢文",
+        "song": "七友",
+        "correctChoice": 0,
         "choices": [
-          "Edit answer for R3 Q16",
-          "Edit option B for R3 Q16",
-          "Edit option C for R3 Q16"
+          "天使",
+          "朋友",
+          "往事"
         ]
       },
       {
         "id": "r3-q17",
-        "image": "questions/images/r3-q17-placeholder.svg",
-        "answer": "Edit answer for R3 Q17",
+        "type": "text",
+        "text": "＿＿＿＿ 再一起",
+        "answer": "二百年後",
+        "artist": "側田",
+        "song": "命硬",
+        "correctChoice": 1,
         "choices": [
-          "Edit answer for R3 Q17",
-          "Edit option B for R3 Q17",
-          "Edit option C for R3 Q17"
+          "十年以後",
+          "二百年後",
+          "多年以後"
         ]
       },
       {
         "id": "r3-q18",
-        "image": "questions/images/r3-q18-placeholder.svg",
-        "answer": "Edit answer for R3 Q18",
+        "type": "text",
+        "text": "那些胭脂色的 ＿＿＿＿ 伸手可折的",
+        "answer": "香檳色的",
+        "artist": "Shine",
+        "song": "燕尾蝶",
+        "correctChoice": 2,
         "choices": [
-          "Edit answer for R3 Q18",
-          "Edit option B for R3 Q18",
-          "Edit option C for R3 Q18"
+          "玫瑰色的",
+          "天空色的",
+          "香檳色的"
         ]
       },
       {
         "id": "r3-q19",
-        "image": "questions/images/r3-q19-placeholder.svg",
-        "answer": "Edit answer for R3 Q19",
+        "type": "text",
+        "text": "學習太多 ＿＿＿＿",
+        "answer": "愛好太少",
+        "artist": "Twins",
+        "song": "戀愛大過天",
+        "correctChoice": 0,
         "choices": [
-          "Edit answer for R3 Q19",
-          "Edit option B for R3 Q19",
-          "Edit option C for R3 Q19"
+          "愛好太少",
+          "時間太少",
+          "功課太多"
         ]
       },
       {
         "id": "r3-q20",
-        "image": "questions/images/r3-q20-placeholder.svg",
-        "answer": "Edit answer for R3 Q20",
+        "type": "text",
+        "text": "人氣不過 ＿＿＿",
+        "answer": "肥皂泡",
+        "artist": "Twins",
+        "song": "下一站天后",
+        "correctChoice": 1,
         "choices": [
-          "Edit answer for R3 Q20",
-          "Edit option B for R3 Q20",
-          "Edit option C for R3 Q20"
+          "煙花雨",
+          "肥皂泡",
+          "彩虹橋"
+        ]
+      },
+      {
+        "id": "r3-q21",
+        "type": "text",
+        "text": "插班生甲 動作很 ＿＿",
+        "answer": "劉華",
+        "artist": "Twins",
+        "song": "女校男生",
+        "correctChoice": 2,
+        "choices": [
+          "瀟灑",
+          "優雅",
+          "劉華"
+        ]
+      },
+      {
+        "id": "r3-q22",
+        "type": "text",
+        "text": "仍未忘相約看 ＿＿＿＿＿＿",
+        "answer": "漫天黃葉遠飛",
+        "artist": "王菲",
+        "song": "約定",
+        "correctChoice": 0,
+        "choices": [
+          "漫天黃葉遠飛",
+          "滿天星光閃爍",
+          "漫天細雨紛飛"
         ]
       }
     ],
     "4": [
       {
         "id": "r4-q01",
-        "image": "questions/images/r4-q01-placeholder.svg",
-        "answer": "Edit answer for R4 Q01",
+        "type": "image",
+        "image": "questions/images/r4-q01.jpg",
+        "revealImage": "questions/images/r4-q01-orig.jpg",
+        "answer": "美洲獅",
+        "correctChoice": 0,
         "choices": [
-          "Edit answer for R4 Q01",
-          "Edit option B for R4 Q01",
-          "Edit option C for R4 Q01"
+          "美洲獅",
+          "獵豹",
+          "老虎"
         ]
       },
       {
         "id": "r4-q02",
-        "image": "questions/images/r4-q02-placeholder.svg",
-        "answer": "Edit answer for R4 Q02",
+        "type": "image",
+        "image": "questions/images/r4-q02.jpg",
+        "revealImage": "questions/images/r4-q02-orig.jpg",
+        "answer": "圍裙",
+        "correctChoice": 1,
         "choices": [
-          "Edit answer for R4 Q02",
-          "Edit option B for R4 Q02",
-          "Edit option C for R4 Q02"
+          "煲呔",
+          "圍裙",
+          "眼鏡"
         ]
       },
       {
         "id": "r4-q03",
-        "image": "questions/images/r4-q03-placeholder.svg",
-        "answer": "Edit answer for R4 Q03",
+        "type": "image",
+        "image": "questions/images/r4-q03.jpg",
+        "revealImage": "questions/images/r4-q03-orig.jpg",
+        "answer": "鹿",
+        "correctChoice": 2,
         "choices": [
-          "Edit answer for R4 Q03",
-          "Edit option B for R4 Q03",
-          "Edit option C for R4 Q03"
+          "馬",
+          "羊",
+          "鹿"
         ]
       },
       {
         "id": "r4-q04",
-        "image": "questions/images/r4-q04-placeholder.svg",
-        "answer": "Edit answer for R4 Q04",
+        "type": "image",
+        "image": "questions/images/r4-q04.jpg",
+        "revealImage": "questions/images/r4-q04-orig.jpg",
+        "answer": "POP",
+        "correctChoice": 0,
         "choices": [
-          "Edit answer for R4 Q04",
-          "Edit option B for R4 Q04",
-          "Edit option C for R4 Q04"
+          "POP",
+          "TOY",
+          "ART"
         ]
       },
       {
         "id": "r4-q05",
-        "image": "questions/images/r4-q05-placeholder.svg",
-        "answer": "Edit answer for R4 Q05",
+        "type": "image",
+        "image": "questions/images/r4-q05.jpg",
+        "revealImage": "questions/images/r4-q05-orig.jpg",
+        "answer": "馬",
+        "correctChoice": 1,
         "choices": [
-          "Edit answer for R4 Q05",
-          "Edit option B for R4 Q05",
-          "Edit option C for R4 Q05"
+          "公牛",
+          "馬",
+          "獅子"
         ]
       },
       {
         "id": "r4-q06",
-        "image": "questions/images/r4-q06-placeholder.svg",
-        "answer": "Edit answer for R4 Q06",
+        "type": "image",
+        "image": "questions/images/r4-q06.jpg",
+        "revealImage": "questions/images/r4-q06-orig.jpg",
+        "answer": "眼眉",
+        "correctChoice": 2,
         "choices": [
-          "Edit answer for R4 Q06",
-          "Edit option B for R4 Q06",
-          "Edit option C for R4 Q06"
+          "煲呔",
+          "頭髮",
+          "眼眉"
+        ]
+      },
+      {
+        "id": "r4-q07",
+        "type": "image",
+        "image": "questions/images/r4-q07.jpg",
+        "revealImage": "questions/images/r4-q07-orig.jpg",
+        "answer": "骨牌",
+        "correctChoice": 0,
+        "choices": [
+          "骨牌",
+          "麻雀牌",
+          "撲克牌"
+        ]
+      },
+      {
+        "id": "r4-q08",
+        "type": "image",
+        "image": "questions/images/r4-q08.jpg",
+        "revealImage": "questions/images/r4-q08-orig.jpg",
+        "answer": "皇冠",
+        "correctChoice": 1,
+        "choices": [
+          "星星",
+          "皇冠",
+          "魚尾"
         ]
       }
     ]
   },
   "final": {
-    "id": "final-01",
-    "image": "questions/images/final-01-placeholder.svg",
+    "id": "final-q01",
+    "type": "image",
+    "image": "questions/images/final-q01.jpg",
     "items": [
-      "Edit final item 1",
-      "Edit final item 2",
-      "Edit final item 3",
-      "Edit final item 4",
-      "Edit final item 5",
-      "Edit final item 6"
+      "屯門",
+      "馬鞍山",
+      "西貢",
+      "馬己仙峽道",
+      "水務署",
+      "薪俸稅"
+    ],
+    "itemRevealImages": [
+      "questions/images/final-q01-a1.png",
+      "questions/images/final-q01-a2.png",
+      "questions/images/final-q01-a3.png",
+      "questions/images/final-q01-a4.png",
+      "questions/images/final-q01-a5.png",
+      "questions/images/final-q01-a6.png"
     ]
   }
 }

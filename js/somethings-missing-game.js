@@ -1,5 +1,5 @@
 import { advanceTime, createInitialState, displaySeconds, applyBuzz, applyCommand, applyPlayerCommand, commandMatchesGame, finalRemaining, hasChoices } from "./somethings-missing-engine.mjs";
-import { cardParts, finalOverlays, imagePathsForRound, questionImagePath, revealAllowed } from "./somethings-missing-content.mjs";
+import { cardParts, finalOverlays, imagePathsForRound, questionHints, questionImagePath, revealAllowed } from "./somethings-missing-content.mjs";
 import {
   authReady,
   announceEngineCandidate,
@@ -29,6 +29,7 @@ const elements = {
   questionImage: $("questionImage"),
   finalOverlays: $("finalOverlays"),
   questionText: $("questionText"),
+  questionHints: $("questionHints"),
   emptyQuestion: $("emptyQuestion"),
   answerReveal: $("answerReveal"),
   choicePanel: $("choicePanel"),
@@ -196,6 +197,9 @@ function render() {
   if (state.currentQuestion && !(isFinal && state.stage === "finalReady")) {
     const question = state.currentQuestion;
     const revealed = revealAllowed(state);
+    const hints = questionHints(question, state.round);
+    elements.questionHints.textContent = hints;
+    elements.questionHints.classList.toggle("hidden", !hints);
     const textCard = question.type === "text";
     const imageSrc = isFinal && question.itemRevealImages
       ? question.image || "" : questionImagePath(question, revealed);
@@ -240,6 +244,8 @@ function render() {
     elements.questionText.classList.add("hidden");
     elements.questionText.replaceChildren();
     delete elements.questionText.dataset.fitKey;
+    elements.questionHints.textContent = "";
+    elements.questionHints.classList.add("hidden");
     elements.emptyQuestion.classList.remove("hidden");
     elements.answerReveal.classList.add("hidden");
     elements.choicePanel.replaceChildren();
