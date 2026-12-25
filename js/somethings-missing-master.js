@@ -13,9 +13,7 @@ const controls = {
   startQuestion: $("startQuestion"),
   correctAnswer: $("correctAnswer"),
   wrongAnswer: $("wrongAnswer"),
-  revealAnswer: $("revealAnswer"),
   nextQuestion: $("nextQuestion"),
-  undoAnswer: $("undoAnswer"),
   pauseClocks: $("pauseClocks"),
   resumeClocks: $("resumeClocks"),
   endRound: $("endRound"),
@@ -59,10 +57,7 @@ function updateButtons() {
   $("startSteal").disabled = !unlocked || gameState?.stage !== "question" || gameState?.paused || gameState?.r4?.phase !== "stealPending";
   controls.correctAnswer.disabled = !unlocked || !canJudge;
   controls.wrongAnswer.disabled = !unlocked || !canJudge;
-  controls.revealAnswer.disabled = !unlocked || !gameState?.currentQuestion || gameState.revealed
-    || (gameState.round === 4 && gameState.stage === "question") || gameState.round === 5;
   controls.nextQuestion.disabled = !unlocked || gameState?.stage !== "resolved";
-  controls.undoAnswer.disabled = !unlocked || !gameState?.lastUndo || gameState?.stage === "question";
   controls.pauseClocks.disabled = !unlocked || gameState?.stage !== "question" || gameState?.paused;
   controls.resumeClocks.disabled = !unlocked || gameState?.stage !== "question" || !gameState?.paused;
   controls.endRound.disabled = !unlocked || gameState?.round >= 4 || !["ready", "question", "resolved"].includes(gameState?.stage);
@@ -216,9 +211,7 @@ for (const [id, type] of [
   ["startQuestion", "startQuestion"],
   ["correctAnswer", "judgeCorrect"],
   ["wrongAnswer", "judgeWrong"],
-  ["revealAnswer", "reveal"],
   ["nextQuestion", "nextQuestion"],
-  ["undoAnswer", "undo"],
   ["pauseClocks", "pause"],
   ["resumeClocks", "resume"],
   ["endRound", "endRound"],

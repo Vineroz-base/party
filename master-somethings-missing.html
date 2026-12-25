@@ -6,7 +6,7 @@
   <title>Something's Missing — 主持人</title>
   <link rel="stylesheet" href="css/somethings-missing.css">
 </head>
-<body class="master-screen">
+<body class="master-screen master-console">
   <header class="master-header">
     <div>
       <p class="eyebrow">主持人控制台</p>
@@ -16,7 +16,57 @@
   </header>
 
   <main>
-    <section class="control-card setup-card">
+    <section id="roundControls" class="control-card">
+      <div class="section-heading">
+        <h2 id="roundHeading">第 1 回合</h2>
+        <span id="activeTeamLabel" class="active-team-pill">A 隊</span>
+      </div>
+      <div class="button-grid">
+        <button id="startRound" class="button primary hidden" disabled>開始第 1 回合</button>
+        <button id="startQuestion" class="button primary" disabled>開始題目</button>
+        <button id="correctAnswer" class="button success" disabled>✅ 答對</button>
+        <button id="wrongAnswer" class="button danger" disabled>❌ 結束／答錯</button>
+        <button id="startSteal" class="button primary" disabled>開始搶答</button>
+        <button id="nextQuestion" class="button secondary" disabled>下一題</button>
+        <button id="pauseClocks" class="button secondary" disabled>暫停計時</button>
+        <button id="resumeClocks" class="button secondary" disabled>繼續計時</button>
+        <button id="endRound" class="button danger" disabled>結束回合</button>
+        <button id="nextRound" class="button primary" disabled>開始下一回合</button>
+      </div>
+      <div class="lifeline-controls">
+        <h3>求助錦囊</h3>
+        <div class="button-grid three">
+          <button data-lifeline="S" class="button secondary" disabled>S - SOS</button>
+          <button data-lifeline="I" class="button secondary" disabled>I - ICE</button>
+          <button data-lifeline="M" class="button secondary" disabled>M - MC</button>
+        </div>
+        <button id="startLifelineClock" class="button primary" disabled>開始錦囊計時</button>
+        <p id="lifelineSelectionStatus" class="muted" aria-live="polite"></p>
+      </div>
+      <div id="r4WinnerControls" class="round-extra hidden">
+        <h3>第四回合：選出勝方</h3>
+        <p class="muted">題庫已用完，請選出勝方。</p>
+        <div class="button-grid">
+          <button id="pickWinnerA" class="button primary" disabled>A 隊勝出</button>
+          <button id="pickWinnerB" class="button primary" disabled>B 隊勝出</button>
+        </div>
+      </div>
+      <div id="finalControls" class="round-extra hidden">
+        <h3>終極回合</h3>
+        <p id="finalSummary" class="muted"></p>
+        <button id="startFinal" class="button primary" disabled>開始終極回合</button>
+        <div id="finalItemButtons" class="button-grid three">
+          <button data-final-item="0" class="button secondary" disabled>項目 1</button>
+          <button data-final-item="1" class="button secondary" disabled>項目 2</button>
+          <button data-final-item="2" class="button secondary" disabled>項目 3</button>
+          <button data-final-item="3" class="button secondary" disabled>項目 4</button>
+          <button data-final-item="4" class="button secondary" disabled>項目 5</button>
+          <button data-final-item="5" class="button secondary" disabled>項目 6</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="gameSettings" class="control-card setup-card">
       <h2>遊戲設定</h2>
       <div class="form-grid">
         <label>A 隊名稱 <input id="teamAInput" maxlength="30" value="Team A"></label>
@@ -29,78 +79,16 @@
         </label>
         <label>主持人密碼 <input id="pinInput" type="password" inputmode="numeric" autocomplete="current-password" maxlength="32" placeholder="輸入密碼" required></label>
       </div>
-      <button id="saveSetup" class="button secondary" disabled>儲存設定／解鎖</button>
-      <p id="masterStatus" class="muted" aria-live="polite">請輸入密碼。首次設定時會為此遊戲設定密碼。</p>
-      <button id="claimEngine" class="button secondary" disabled>接管新遊戲畫面</button>
-      <p id="engineCandidateStatus" class="muted">沒有等候接管的新遊戲畫面。</p>
-      <button id="newGame" class="button danger" disabled>開始新遊戲</button>
-      <p class="muted">確認後會重設分數及進度；密碼及玩家位置會保留。</p>
+      <div class="button-grid setup-actions">
+        <button id="saveSetup" class="button secondary" disabled>儲存設定／解鎖</button>
+        <button id="claimEngine" class="button secondary" aria-describedby="engineCandidateStatus" disabled>接管新遊戲畫面</button>
+        <button id="newGame" class="button danger" disabled>開始新遊戲</button>
+      </div>
+      <p id="masterStatus" class="muted" aria-live="polite">請輸入主持人密碼。</p>
+      <p id="engineCandidateStatus" class="muted" aria-live="polite">沒有等候接管的新遊戲畫面。</p>
     </section>
 
-    <section id="r4WinnerControls" class="control-card hidden">
-      <h2>第四回合：選出勝方</h2>
-      <p class="muted">題庫已用完，請選出勝方。</p>
-      <div class="button-grid">
-        <button id="pickWinnerA" class="button primary" disabled>A 隊勝出</button>
-        <button id="pickWinnerB" class="button primary" disabled>B 隊勝出</button>
-      </div>
-    </section>
-
-    <section id="finalControls" class="control-card hidden">
-      <h2>終極回合</h2>
-      <p id="finalSummary" class="muted"></p>
-      <button id="startFinal" class="button primary" disabled>開始終極回合</button>
-      <div id="finalItemButtons" class="button-grid three">
-        <button data-final-item="0" class="button secondary" disabled>項目 1</button>
-        <button data-final-item="1" class="button secondary" disabled>項目 2</button>
-        <button data-final-item="2" class="button secondary" disabled>項目 3</button>
-        <button data-final-item="3" class="button secondary" disabled>項目 4</button>
-        <button data-final-item="4" class="button secondary" disabled>項目 5</button>
-        <button data-final-item="5" class="button secondary" disabled>項目 6</button>
-      </div>
-    </section>
-
-    <section class="control-card">
-      <h2>玩家位置</h2>
-      <p class="muted">進行題目期間不能釋放位置。玩家須掃描更新後的 QR 碼才能重新加入。</p>
-      <div class="button-grid">
-        <button id="releaseSlotA" class="button secondary" disabled>釋放 A 隊位置</button>
-        <button id="releaseSlotB" class="button secondary" disabled>釋放 B 隊位置</button>
-      </div>
-    </section>
-
-    <section class="control-card">
-      <div class="section-heading">
-        <h2 id="roundHeading">第 1 回合</h2>
-        <span id="activeTeamLabel" class="active-team-pill">A 隊</span>
-      </div>
-      <div class="button-grid">
-        <button id="startRound" class="button primary hidden" disabled>開始第 1 回合</button>
-        <button id="startQuestion" class="button primary" disabled>開始題目</button>
-        <button id="correctAnswer" class="button success" disabled>✅ 答對</button>
-        <button id="wrongAnswer" class="button danger" disabled>❌ 結束／答錯</button>
-        <button id="startSteal" class="button primary" disabled>開始搶答</button>
-        <button id="revealAnswer" class="button secondary" disabled>顯示答案</button>
-        <button id="nextQuestion" class="button secondary" disabled>下一題</button>
-        <button id="undoAnswer" class="button secondary" disabled>撤銷上次金額變動</button>
-        <button id="pauseClocks" class="button secondary" disabled>暫停計時</button>
-        <button id="resumeClocks" class="button secondary" disabled>繼續計時</button>
-        <button id="endRound" class="button danger" disabled>結束回合</button>
-        <button id="nextRound" class="button primary" disabled>開始下一回合</button>
-      </div>
-      <div class="lifeline-controls">
-        <h3>為作答隊伍使用求助錦囊</h3>
-        <div class="button-grid three">
-          <button data-lifeline="S" class="button secondary" disabled>S - SOS</button>
-          <button data-lifeline="I" class="button secondary" disabled>I - ICE</button>
-          <button data-lifeline="M" class="button secondary" disabled>M - MC</button>
-        </div>
-        <button id="startLifelineClock" class="button primary" disabled>開始錦囊計時</button>
-        <p id="lifelineSelectionStatus" class="muted" aria-live="polite"></p>
-      </div>
-    </section>
-
-    <section class="control-card">
+    <section id="moneyControls" class="control-card">
       <h2>手動調整金額</h2>
       <div class="form-grid">
         <label>隊伍
@@ -117,7 +105,15 @@
       </div>
     </section>
 
-    <section class="control-card">
+    <section id="playerReleaseControls" class="control-card">
+      <h2>玩家位置</h2>
+      <div class="button-grid">
+        <button id="releaseSlotA" class="button secondary" disabled>釋放 A 隊位置</button>
+        <button id="releaseSlotB" class="button secondary" disabled>釋放 B 隊位置</button>
+      </div>
+    </section>
+
+    <section id="masterStatePanel" class="control-card">
       <h2>即時狀態</h2>
       <div class="master-summary">
         <p id="questionSummary">目前沒有進行中的題目</p>

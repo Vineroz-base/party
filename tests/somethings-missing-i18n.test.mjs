@@ -42,7 +42,13 @@ async function page(script, query = "", bank = {}) {
   const elements = new Map();
   const commands = [];
   const events = {};
+  const confirmations = [];
+  const knownIds = script === "master" ? new Set(Array.from(
+    (await readFile(new URL("../master-somethings-missing.html", import.meta.url), "utf8")).matchAll(/id="([^"]+)"/g),
+    match => match[1]
+  )) : null;
   const get = id => {
+    if (knownIds && !knownIds.has(id)) return null;
     if (!elements.has(id)) {
       const element = new Element();
       if (/^team[AB]Lifelines$/.test(id)) element.children = ["S", "I", "M"].map(lifeline => Object.assign(new Element(), { dataset: { lifeline } }));
@@ -66,7 +72,7 @@ async function page(script, query = "", bank = {}) {
   const setState = script === "game" ? "currentState = state" : "gameState = state";
   const context = vm.createContext({
     ...engine, ...content, ...i18n, ...themes, document, console, URL, URLSearchParams, testBank: bank,
-    window: { innerWidth: 1920, location: { search: query, href: "https://example.test/" }, QRious: class {}, getComputedStyle: () => ({ fontSize: "100px" }), matchMedia: () => ({ matches: false }), addEventListener: (name, listener) => { events[name] = listener; } },
+    window: { innerWidth: 1920, location: { search: query, href: "https://example.test/" }, QRious: class {}, getComputedStyle: () => ({ fontSize: "100px" }), matchMedia: () => ({ matches: false }), addEventListener: (name, listener) => { events[name] = listener; }, confirm: message => { confirmations.push(message); return true; } },
     ResizeObserver: class { observe() {} },
     serverNow: () => 1000,
     submitMasterCommand: async (command, pinHash, queued) => { commands.push({ ...command, pinHash }); queued("test-command"); },
@@ -76,7 +82,7 @@ async function page(script, query = "", bank = {}) {
   const setBank = script === "master" ? "questionBank = testBank;" : "";
   const unlock = script === "master" ? "if (unlock) currentPinHash = state.masterPinHash;" : "";
   vm.runInContext(`${source}\nglobalThis.testRender = (state, unlock = false) => { ${setBank} ${setState}; ${unlock} render(); }; ${script === "player" ? "globalThis.testIdentify = (id, hash) => { uid = id; tokenHash = hash; }; globalThis.testConnectionError = message => { connectionIssue = message; render(); };" : ""}`, context);
-  return { get, render: context.testRender, identify: context.testIdentify, connectionError: context.testConnectionError, lifelines, commands, body: document.body, events };
+  return { get, render: context.testRender, identify: context.testIdentify, connectionError: context.testConnectionError, lifelines, commands, body: document.body, events, confirmations, items };
 }
 
 test("page metadata, titles and lifeline buttons use the requested language and labels", async () => {
@@ -555,4 +561,94 @@ test("player joining, release, Final, rejected requests and reconnect errors rem
   assert.equal(ui.get("buzzButton").classList.contains("hidden"), true);
   assert.equal(ui.get("playerStatus").classList.contains("sr-only"), false);
   assert.match(ui.get("playerStatus").textContent, /終極回合/);
+});
+
+test("master panels follow the requested order and removed controls are absent from real markup and wiring", async () => {
+  const html = await readFile(new URL("../master-somethings-missing.html", import.meta.url), "utf8");
+  const script = await readFile(new URL("../js/somethings-missing-master.js", import.meta.url), "utf8");
+  assert.deepEqual(Array.from(html.matchAll(/<section id="([^"]+)"/g), match => match[1]),
+    ["roundControls", "gameSettings", "moneyControls", "playerReleaseControls", "masterStatePanel"]);
+  assert.doesNotMatch(html + script, /revealAnswer|undoAnswer/);
+  assert.match(html, /<div id="r4WinnerControls"/);
+  assert.match(html, /<div id="finalControls"/);
+  assert.match(html, /id="masterStatus"[^>]*aria-live="polite"/);
+  assert.match(html, /<label>主持人密碼/);
+  assert.doesNotMatch(html, /進行題目期間不能釋放位置|确认後|確認後會重設|為作答隊伍使用/);
+  const ui = await page("master");
+  assert.equal(ui.get("revealAnswer"), null);
+  assert.equal(ui.get("undoAnswer"), null);
+  const state = engine.createInitialState({}, "engine");
+  ui.render(state);
+  assert.match(ui.get("masterStatus").textContent, /輸入密碼/);
+  assert.equal(ui.get("startRound").disabled, true);
+});
+
+test("reordered master preserves setup, money, release, confirmation and round controls", async () => {
+  const ui = await page("master");
+  const state = engine.createInitialState({}, "engine");
+  state.masterPinHash = "pin";
+  state.playerSlots.A = { uid: "phone", tokenHash: "token" };
+  ui.get("pinInput").value = "1234";
+  ui.get("teamAInput").value = "Mixed Case 隊";
+  ui.get("teamBInput").value = "藍隊";
+  ui.get("startingTeamInput").value = "B";
+  ui.get("adjustTeam").value = "B";
+  ui.get("adjustAmount").value = "250";
+  ui.render(state, true);
+  await ui.get("saveSetup").click();
+  assert.equal(ui.commands.at(-1).type, "setup");
+  assert.equal(ui.commands.at(-1).teamNames.A, "Mixed Case 隊");
+  assert.equal(ui.commands.at(-1).startingTeam, "B");
+  await ui.get("addMoney").click();
+  assert.equal(ui.commands.at(-1).amount, 250);
+  await ui.get("subtractMoney").click();
+  assert.equal(ui.commands.at(-1).amount, -250);
+  await ui.get("releaseSlotA").click();
+  assert.equal(ui.commands.at(-1).type, "releasePlayerSlot");
+  assert.equal(ui.commands.at(-1).team, "A");
+  await ui.get("newGame").click();
+  assert.match(ui.confirmations[0], /分數、回合及求助錦囊將會重設/);
+  assert.equal(ui.commands.at(-1).type, "newGame");
+  await new Promise(resolve => setImmediate(resolve));
+  state.stage = "question";
+  state.round1Started = true;
+  ui.render(state, true);
+  assert.equal(ui.get("releaseSlotA").disabled, true);
+  assert.equal(ui.get("addMoney").disabled, true);
+  assert.equal(ui.get("correctAnswer").disabled, false);
+  await ui.get("correctAnswer").click();
+  assert.equal(ui.commands.at(-1).type, "judgeCorrect");
+  await ui.get("wrongAnswer").click();
+  assert.equal(ui.commands.at(-1).type, "judgeWrong");
+  await ui.get("pauseClocks").click();
+  assert.equal(ui.commands.at(-1).type, "pause");
+  state.paused = true;
+  ui.render(state, true);
+  await ui.get("resumeClocks").click();
+  assert.equal(ui.commands.at(-1).type, "resume");
+  state.paused = false;
+  state.round = 4;
+  state.r4 = { phase: "stealPending", questionKey: "r4" };
+  ui.render(state, true);
+  assert.equal(ui.get("startSteal").disabled, false);
+  await ui.get("startSteal").click();
+  assert.equal(ui.commands.at(-1).r4Phase, "stealPending");
+  state.stage = "r4PickWinner";
+  ui.render(state, true);
+  assert.equal(ui.get("r4WinnerControls").classList.contains("hidden"), false);
+  await ui.get("pickWinnerB").click();
+  assert.equal(ui.commands.at(-1).type, "pickR4Winner");
+  state.round = 5;
+  state.stage = "finalReady";
+  state.currentQuestion = { items: ["one", "two", "three", "four", "five", "six"] };
+  state.final = { jackpot: 500, solved: [] };
+  ui.render(state, true);
+  assert.equal(ui.get("finalControls").classList.contains("hidden"), false);
+  await ui.get("startFinal").click();
+  assert.equal(ui.commands.at(-1).type, "startFinal");
+  state.stage = "finalCountdown";
+  ui.render(state, true);
+  await ui.items[0].click();
+  assert.equal(ui.commands.at(-1).type, "solveFinalItem");
+  assert.equal(ui.commands.at(-1).index, 0);
 });

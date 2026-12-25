@@ -192,6 +192,20 @@ h1 { margin-bottom: var(--space-0); font-size: var(--font-size-title); }
 .master-summary p:last-child { margin-bottom: var(--space-0); }
 .money-adjust-actions { margin-top: var(--space-4); }
 
+.master-console .setup-card { display: grid; gap: 8px; padding: 12px; }
+.master-console .setup-card h2 { margin: 0; }
+.master-console .setup-card .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.master-console .setup-card .form-grid label { font-size: 1rem; }
+.master-console .setup-card .muted { margin: 0; }
+.master-console .setup-actions #newGame { grid-column: 1 / -1; }
+.master-console .button, .master-console input, .master-console select { min-height: 44px; }
+.master-console .round-extra { margin-top: 16px; padding-top: 12px; border-top: var(--border-thin) solid var(--color-line); }
+.master-console .round-extra h3 { margin-bottom: 8px; }
+.master-console .round-extra .muted { margin: 0 0 8px; }
+.master-console #startFinal { width: 100%; margin-bottom: 8px; }
+.master-console .section-heading { min-width: 0; }
+.master-console .active-team-pill { min-width: 0; overflow-wrap: anywhere; }
+
 @media (max-aspect-ratio: 4 / 3) {
   :root { --game-column-side: 18vw; --space-gap: clamp(4px, .6vw, 10px); --space-panel: clamp(6px, .7vw, 12px); }
   .money { margin: var(--space-3) var(--space-0); }
