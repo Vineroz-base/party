@@ -89,8 +89,8 @@ export function displaySeconds(deadline, now) {
   return deadline == null ? 0 : Math.max(0, Math.ceil((deadline - now) / 1000));
 }
 
-export function wholeSeconds(milliseconds) {
-  return Math.max(0, Math.floor(milliseconds / 1000));
+export function bonusSeconds(milliseconds) {
+  return Math.max(0, Math.ceil(milliseconds / 1000));
 }
 
 export function canAcceptMasterCorrect(deadline, requestedAt) {
@@ -352,7 +352,7 @@ function finishRound(state, reason) {
   state.roundBonus = 0;
   if (reason === "clock") {
     const remaining = state.mainRemainingMs[otherTeam(state.activeTeam)];
-    state.roundBonus = wholeSeconds(remaining) * 100;
+    state.roundBonus = bonusSeconds(remaining) * 100;
     state.teams[otherTeam(state.activeTeam)].money += state.roundBonus;
     if (state.roundBonus > 0) {
       state.lastUndo = { teams: beforeBonus.teams, mainRemainingMs: clone(state.mainRemainingMs) };

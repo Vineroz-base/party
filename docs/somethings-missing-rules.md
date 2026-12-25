@@ -25,10 +25,10 @@
 - Slot release is disabled while a question is running.
 - Officially one different player per round for R1–R4. The engine does not enforce identity; the master manages swaps.
 
-## 3. Money
+## 3. Points
 
-- Fake HKD. Each team has a running total, starting at $0.
-- Losing team ultimately wins nothing (their money only feeds the Jackpot).
+- Each team has a running score in points (分), starting at 0. Internally the engine still tracks dollar amounts; points are shown as $100 = 1 point.
+- Losing team ultimately wins nothing (their points only feeds the Jackpot).
 
 ## 4. Lifelines ("SIM")
 
@@ -52,9 +52,9 @@
 
 | Round | Main clock per team | Prize per correct answer | Time bonus |
 |---|---|---|---|
-| R1 | 60 s | $300 | $100 / remaining second |
-| R2 | 50 s | $500 | $100 / remaining second |
-| R3 | 40 s | $800 | $100 / remaining second |
+| R1 | 60 s | 3 points | 1 point / remaining second |
+| R2 | 50 s | 5 points | 1 point / remaining second |
+| R3 | 40 s | 8 points | 1 point / remaining second |
 
 **Who starts:** physical coin flip before R1; master selects the starting team in the system. Starting team alternates each round (R2 = other team, R3 = same as R1, R4 not applicable).
 
@@ -70,7 +70,7 @@
 **Deadlines:** countdowns use absolute deadlines derived from Firebase server time (`.info/serverTimeOffset`). Expiry wins ties. For the master's ✅ tap only, allow a 0.5 s reaction grace after a question/lifeline deadline; the answer is accepted only if its server-time estimate is strictly before `deadline + 500 ms`. At or after that boundary, expiry wins. For timeout resolution, compare this grace-adjusted boundary with the main deadline; the main clock wins ties and has no grace. On reconnect, resolve the earliest expired deadline at its original time, not at the reconnect time.
 
 **Round end:**
-- As soon as either team's main clock reaches 0, the round ends immediately. The other team gets **remaining whole seconds × $100**. Fractional seconds are floored.
+- As soon as either team's main clock reaches 0, the round ends immediately. The other team gets **remaining seconds × 1 point**. Fractional seconds are rounded up.
 - If the question bank for the round runs out first, the round ends automatically without a time bonus.
 
 ## 6. Round 4 — Buzzer Round (Best of 5)
@@ -105,17 +105,17 @@ The answer, filled text and reveal image stay hidden after the first failed answ
 
 | Jackpot | Countdown |
 |---|---|
-| ≤ $30,000 | 60 s |
-| $30,001 – $40,000 | 70 s |
-| $40,001 – $50,000 | 80 s |
-| > $50,000 | 90 s |
+| ≤ 300 points | 60 s |
+| 300.01 – 400 points | 70 s |
+| 400.01 – 500 points | 80 s |
+| > 500 points | 90 s |
 
 **Flow:**
 1. Master starts the Final → **10 s preview** (answers already accepted; Jackpot does not drain).
-2. Countdown starts → displayed Jackpot **drains linearly to $0** over the countdown.
+2. Countdown starts → displayed Jackpot **drains linearly to 0** over the countdown.
 3. All 6 correct before preview ends → award the full Jackpot plus the 10% guarantee.
 4. All 6 correct during the countdown → the drain stops and the finalist wins the remaining amount plus the 10% guarantee.
-5. Time runs out before all 6 are correct → Final prize $0, plus the 10% guarantee. Amounts are rounded to the nearest dollar.
+5. Time runs out before all 6 are correct → Final prize 0, plus the 10% guarantee. Amounts are computed in whole dollars (rounded to the nearest dollar) and shown in points, up to two decimals.
 
 ## 8. Master Controls (minimum)
 

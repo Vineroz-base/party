@@ -1,7 +1,7 @@
 import { authReady, serverNow, submitMasterCommand, subscribeToEngineCandidate, subscribeToEngineClaimResult, subscribeToState } from "./somethings-missing-firebase.mjs";
 import { canStartRound1, displaySeconds, finalRemaining, hasChoices, questionAt, refreshCurrentQuestion } from "./somethings-missing-engine.mjs";
 import { enableWakeLock } from "./somethings-missing-wake-lock.mjs";
-import { displayError, lifelineLabel, roundEndReason } from "./somethings-missing-i18n.mjs";
+import { displayError, formatPoints, POINT_VALUE, lifelineLabel, roundEndReason } from "./somethings-missing-i18n.mjs";
 import { themeIntroActive } from "./somethings-missing-themes.mjs";
 
 const $ = id => document.getElementById(id);
@@ -120,14 +120,14 @@ function render() {
   const slots = gameState.playerSlots || {};
   const slotA = slots.A ? "已佔用" : "空置";
   const slotB = slots.B ? "已佔用" : "空置";
-  $("teamSummary").textContent = `${teamA.name}: $${teamA.money.toLocaleString("en-US")} · ${teamB.name}: $${teamB.money.toLocaleString("en-US")} · 玩家位置：A 隊${slotA}，B 隊${slotB}`;
+  $("teamSummary").textContent = `${teamA.name}: ${formatPoints(teamA.money)} 分 · ${teamB.name}: ${formatPoints(teamB.money)} 分 · 玩家位置：A 隊${slotA}，B 隊${slotB}`;
   const now = serverNow();
   if (gameState.final) {
     const f = gameState.final;
     const remaining = f.payout ? f.payout.total : f.deadline ? finalRemaining(f, now) : f.jackpot;
     $("finalSummary").textContent = f.payout
-      ? `終極回合獎金：$${remaining.toLocaleString("en-US")}（包括保證獎金 $${f.payout.guarantee.toLocaleString("en-US")}）`
-      : `獎池：$${remaining.toLocaleString("en-US")} · 已解答 ${(f.solved || []).length}/6`;
+      ? `終極回合獎分：${formatPoints(remaining)} 分（包括保證獎分 ${formatPoints(f.payout.guarantee)} 分）`
+      : `獎池：${formatPoints(remaining)} 分 · 已解答 ${(f.solved || []).length}/6`;
   }
   const activeClock = gameState.paused
     ? gameState.pauseRemaining?.mainMs ?? gameState.mainRemainingMs[gameState.activeTeam]
@@ -221,11 +221,11 @@ for (const [id, type] of [
 $("adjustAmount").addEventListener("input", updateButtons);
 $("addMoney").addEventListener("click", () => send("adjustMoney", {
   team: $("adjustTeam").value,
-  amount: Math.abs(Number($("adjustAmount").value))
+  amount: Math.abs(Number($("adjustAmount").value)) * POINT_VALUE
 }));
 $("subtractMoney").addEventListener("click", () => send("adjustMoney", {
   team: $("adjustTeam").value,
-  amount: -Math.abs(Number($("adjustAmount").value))
+  amount: -Math.abs(Number($("adjustAmount").value)) * POINT_VALUE
 }));
 $("claimEngine").addEventListener("click", () => send("claimEngine", { engineUid: candidateUid }));
 $("newGame").addEventListener("click", () => {

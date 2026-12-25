@@ -1,6 +1,6 @@
 import { advanceTime, createInitialState, displaySeconds, applyBuzz, applyCommand, applyPlayerCommand, commandMatchesGame, finalRemaining, hasChoices, refreshCurrentQuestion } from "./somethings-missing-engine.mjs";
 import { cardParts, finalOverlays, imagePathsForRound, questionHints, questionImagePath, questionJudgement, revealAllowed } from "./somethings-missing-content.mjs";
-import { displayError, lifelineLabel } from "./somethings-missing-i18n.mjs";
+import { displayError, formatPoints, lifelineLabel } from "./somethings-missing-i18n.mjs";
 import { THEME_CYCLE_MS, themeIntroActive, themePresentation } from "./somethings-missing-themes.mjs";
 import {
   authReady,
@@ -186,8 +186,8 @@ function render() {
       ? state.lifeline.deadline == null ? "—" : displaySeconds(state.lifeline.deadline, now)
       : displaySeconds(state.questionDeadline, now) || (state.stage === "question" ? "0" : "—");
   elements.questionNumber.textContent = isFinal ? (state.final?.payout
-    ? `獎金 $${state.final.payout.total.toLocaleString("en-US")}`
-    : `獎池 $${(state.final?.deadline ? finalRemaining(state.final, now) : state.final?.jackpot || 0).toLocaleString("en-US")}`) : state.currentQuestion
+    ? `獎金 ${formatPoints(state.final.payout.total)} 分`
+    : `獎池 ${formatPoints(state.final?.deadline ? finalRemaining(state.final, now) : state.final?.jackpot || 0)} 分`) : state.currentQuestion
     ? `第 ${state.questionIndex + 1} 題`
     : state.stage === "roundComplete" ? "回合完成" : "準備就緒";
 
@@ -195,7 +195,7 @@ function render() {
     const team = state.teams[teamId];
     const view = elements.teams[teamId];
     view.name.textContent = team.name;
-    view.money.textContent = `$${Math.round(team.money).toLocaleString("en-US")}`;
+    view.money.textContent = `${formatPoints(team.money)} 分`;
     const r4Waiting = state.round === 4 && state.stage === "question"
       && ["armed", "stealPending"].includes(state.r4?.phase);
     const r4Playing = state.round === 4 && state.stage === "question"
@@ -323,7 +323,7 @@ function render() {
     question: `${state.teams[state.activeTeam].name}正在作答。`,
     resolved: state.lastAnswerCorrect ? "答對了，輪到另一隊。" : "題目結束，輪到另一隊。",
     roundComplete: state.roundEndReason === "clock"
-      ? `時間到。時間獎金：$${state.roundBonus.toLocaleString("en-US")}。`
+      ? `時間到。時間獎分：${formatPoints(state.roundBonus)} 分。`
       : "回合已結束。"
   }[state.stage] || "");
   if (state.round === 4 && state.stage === "question") {
@@ -333,7 +333,7 @@ function render() {
         : `${state.teams[state.activeTeam].name}率先搶答。`;
   } else if (isFinal) {
     elements.questionStatus.textContent = state.final?.payout
-      ? `終極回合獎金 $${state.final.payout.total.toLocaleString("en-US")}，包括保證獎金 $${state.final.payout.guarantee.toLocaleString("en-US")}。`
+      ? `終極回合獎分 ${formatPoints(state.final.payout.total)} 分，包括保證獎分 ${formatPoints(state.final.payout.guarantee)} 分。`
       : "找出全部六個缺少的項目。";
   }
   if (themePresentation(state, now)?.spinning) elements.questionStatus.textContent = "正在抽選回合主題…";

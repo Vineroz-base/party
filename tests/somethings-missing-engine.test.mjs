@@ -18,7 +18,7 @@ import {
   questionAt,
   refreshCurrentQuestion,
   transferR4LeaderAmount,
-  wholeSeconds
+  bonusSeconds
 } from "../js/somethings-missing-engine.mjs";
 
 const questionBank = {
@@ -186,11 +186,12 @@ test("live bank refresh replaces a snapshot question without changing game progr
   assert.equal(refreshedCommandState.currentQuestion.choices.length, 3);
 });
 
-test("round scoring values and remaining-second floor are correct", () => {
+test("round scoring values and remaining-second ceiling are correct", () => {
   assert.equal(correctAnswerPrize(1), 300);
   assert.equal(correctAnswerPrize(2), 500);
   assert.equal(correctAnswerPrize(3), 800);
-  assert.equal(wholeSeconds(5_999), 5);
+  assert.equal(bonusSeconds(5_001), 6);
+  assert.equal(bonusSeconds(5_000), 5);
   assert.equal(displaySeconds(10_000, 9_001), 1);
 });
 

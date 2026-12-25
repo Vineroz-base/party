@@ -1,3 +1,9 @@
+export const POINT_VALUE = 100;
+
+export function formatPoints(amount) {
+  return (amount / POINT_VALUE).toLocaleString("en-US", { maximumFractionDigits: 2 });
+}
+
 const errors = {
   "Command belongs to a previous game.": "指令屬於上一局遊戲。",
   "A master PIN must be set before using controls.": "使用控制台前須先設定主持人密碼。",

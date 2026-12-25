@@ -131,7 +131,7 @@ test("game screen renders localized stages and preserves names and question cont
   state.stage = "finalComplete";
   state.final = { payout: { total: 500, guarantee: 100 }, solved: [] };
   ui.render(state);
-  assert.match(ui.get("questionStatus").textContent, /終極回合獎金 \$500/);
+  assert.match(ui.get("questionStatus").textContent, /終極回合獎分 5 分/);
 });
 
 test("the game card shows each theme only before its round starts", async () => {
@@ -398,7 +398,7 @@ test("host and player render localized dynamic status", async () => {
   state.final = { jackpot: 500, solved: [] };
   host.render(state);
   player.render(state);
-  assert.match(host.get("finalSummary").textContent, /獎池：\$500/);
+  assert.match(host.get("finalSummary").textContent, /獎池：5 分/);
   assert.match(player.get("playerStatus").textContent, /終極回合/);
 });
 
@@ -593,16 +593,16 @@ test("reordered master preserves setup, money, release, confirmation and round c
   ui.get("teamBInput").value = "藍隊";
   ui.get("startingTeamInput").value = "B";
   ui.get("adjustTeam").value = "B";
-  ui.get("adjustAmount").value = "250";
+  ui.get("adjustAmount").value = "3";
   ui.render(state, true);
   await ui.get("saveSetup").click();
   assert.equal(ui.commands.at(-1).type, "setup");
   assert.equal(ui.commands.at(-1).teamNames.A, "Mixed Case 隊");
   assert.equal(ui.commands.at(-1).startingTeam, "B");
   await ui.get("addMoney").click();
-  assert.equal(ui.commands.at(-1).amount, 250);
+  assert.equal(ui.commands.at(-1).amount, 300);
   await ui.get("subtractMoney").click();
-  assert.equal(ui.commands.at(-1).amount, -250);
+  assert.equal(ui.commands.at(-1).amount, -300);
   await ui.get("releaseSlotA").click();
   assert.equal(ui.commands.at(-1).type, "releasePlayerSlot");
   assert.equal(ui.commands.at(-1).team, "A");
