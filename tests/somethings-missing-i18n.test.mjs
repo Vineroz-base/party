@@ -22,7 +22,7 @@ class Element {
   querySelector() { return null; }
 }
 
-async function page(script, query = "") {
+async function page(script, query = "", bank = {}) {
   const elements = new Map();
   const get = id => {
     if (!elements.has(id)) elements.set(id, new Element());
@@ -42,12 +42,13 @@ async function page(script, query = "") {
     .replace(/\nstart\(\);\s*$/, "");
   const setState = script === "game" ? "currentState = state" : "gameState = state";
   const context = vm.createContext({
-    ...engine, ...content, ...i18n, document, console, URL, URLSearchParams,
+    ...engine, ...content, ...i18n, document, console, URL, URLSearchParams, testBank: bank,
     window: { location: { search: query, href: "https://example.test/" }, QRious: class {} },
     ResizeObserver: class { observe() {} },
     serverNow: () => 1000
   });
-  vm.runInContext(`${source}\nglobalThis.testRender = state => { ${setState}; render(); };`, context);
+  const setBank = script === "master" ? "questionBank = testBank;" : "";
+  vm.runInContext(`${source}\nglobalThis.testRender = state => { ${setBank} ${setState}; render(); };`, context);
   return { get, render: context.testRender, lifelines };
 }
 
@@ -108,4 +109,22 @@ test("host and player render localized dynamic status", async () => {
   player.render(state);
   assert.match(host.get("finalSummary").textContent, /獎池：\$500/);
   assert.match(player.get("playerStatus").textContent, /終極回合/);
+});
+
+test("localized host preview follows saved round order before and after snapshot recovery", async () => {
+  const bank = { "1": [
+    { id: "one", answer: "答案甲" }, { id: "two", answer: "答案乙" }, { id: "three", answer: "答案丙" }
+  ] };
+  const host = await page("master", "", bank);
+  const state = engine.createInitialState(bank, "engine", () => 0);
+  host.render(state);
+  assert.equal(host.get("nextAnswer").textContent, "下一題：two — 答案乙");
+  state.stage = "question";
+  state.currentQuestion = structuredClone(engine.questionAt(state, bank));
+  host.render(JSON.parse(JSON.stringify(state)));
+  assert.equal(host.get("nextAnswer").textContent, "下一題：three — 答案丙");
+  delete state.questionOrderByRound;
+  state.currentQuestion = structuredClone(bank["1"][0]);
+  host.render(state);
+  assert.equal(host.get("nextAnswer").textContent, "下一題：two — 答案乙");
 });

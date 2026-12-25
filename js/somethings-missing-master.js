@@ -1,5 +1,5 @@
 import { authReady, serverNow, submitMasterCommand, subscribeToEngineCandidate, subscribeToEngineClaimResult, subscribeToState } from "./somethings-missing-firebase.mjs";
-import { displaySeconds, finalRemaining, hasChoices, refreshCurrentQuestion } from "./somethings-missing-engine.mjs";
+import { displaySeconds, finalRemaining, hasChoices, questionAt, refreshCurrentQuestion } from "./somethings-missing-engine.mjs";
 import { enableWakeLock } from "./somethings-missing-wake-lock.mjs";
 import { displayError, lifelineLabel, roundEndReason } from "./somethings-missing-i18n.mjs";
 
@@ -114,7 +114,7 @@ function render() {
     : "";
   const nextIndex = gameState.questionIndex + (gameState.currentQuestion ? 1 : 0);
   const next = gameState.round <= 4 && !["roundComplete", "r4PickWinner"].includes(gameState.stage)
-    ? questionBank[String(gameState.round)]?.[nextIndex] : null;
+    ? questionAt(gameState, questionBank, nextIndex) : null;
   $("nextAnswer").textContent = next ? `下一題：${next.id} — ${next.answer}` : "";
   const slots = gameState.playerSlots || {};
   const slotA = slots.A ? "已佔用" : "空置";

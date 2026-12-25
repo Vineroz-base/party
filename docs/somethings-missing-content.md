@@ -46,7 +46,7 @@ The top level has `schemaVersion: 1`, a `rounds` object keyed by `"1"` through `
 - `choices`: array of three strings for a Multiple Choice lifeline; use an empty array when no choices are prepared.
 - The correct choice is the entry matching `answer` (ignoring case and surrounding spaces). If the choice text differs from the answer, add `correctChoice: 0`, `1`, or `2` for the first, second, or third option. The master page warns if no correct option can be determined.
 - `artist` and `song`: optional R3 hints. If present, the game shows a compact `歌手：… ｜ 歌曲：…` line above the R3 question card. Missing hints are valid and do not affect other rounds.
-- Keep each round array in the order questions should be played.
+- R1–R4 are shuffled independently once when an initial game or **New game** is created. The engine saves question IDs in `state.questionOrderByRound`; question indexes and the master's next-answer preview follow that saved order without repeats. Keep IDs stable when correcting content. Refreshes and round transitions do not reshuffle; Final is unchanged. Games created before this feature have no saved order and continue using the bank's original array order until **New game**.
 
 When a game page, master page or player page reloads, it refreshes the current in-progress question from the latest bank by matching the round, question index and stable question ID. This does not reset money, clocks, lifelines, slots or completed questions. The live RTDB state is not deliberately migrated or deleted; a normal refresh is the safe way to pick up corrected question images or hints in an already-started game.
 

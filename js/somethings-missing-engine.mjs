@@ -19,12 +19,22 @@ export function commandMatchesGame(state, command) {
   return (state.gameId || "legacy") === (command.gameId || "legacy");
 }
 
-export function createInitialState(questions = [], engineUid = null) {
+export function createInitialState(questions = [], engineUid = null, random = Math.random) {
+  const questionOrderByRound = {};
+  for (const round of ["1", "2", "3", "4"]) {
+    const ids = (questions[round] || []).map(question => question.id);
+    for (let index = ids.length - 1; index > 0; index--) {
+      const swap = Math.floor(random() * (index + 1));
+      [ids[index], ids[swap]] = [ids[swap], ids[index]];
+    }
+    questionOrderByRound[round] = ids;
+  }
   return {
     schemaVersion: 1,
     stage: "ready",
     round: 1,
     questionIndex: 0,
+    questionOrderByRound,
     questionCountByRound: Object.fromEntries(
       Object.entries(questions).filter(([, items]) => Array.isArray(items)).map(([round, items]) => [round, items.length])
     ),
@@ -57,6 +67,14 @@ export function createInitialState(questions = [], engineUid = null) {
     lastCommandKey: null,
     updatedAt: null
   };
+}
+
+export function questionAt(state, questions = {}, index = state.questionIndex) {
+  const bank = questions[String(state.round)] || [];
+  const order = state.questionOrderByRound?.[String(state.round)];
+  if (!order) return bank[index];
+  const id = order[index];
+  return id === undefined ? undefined : bank.find(question => question.id === id);
 }
 
 export function displaySeconds(deadline, now) {
@@ -158,7 +176,7 @@ function applyR4At(state, command, now, questions) {
   switch (command.type) {
     case "startQuestion": {
       if (state.stage !== "ready") return true;
-      const question = (questions["4"] || [])[state.questionIndex];
+      const question = questionAt(state, questions);
       if (!question) {
         state.stage = "r4PickWinner";
         return true;
@@ -214,7 +232,7 @@ function applyR4At(state, command, now, questions) {
       state.lastUndo = null;
       state.r4.phase = null;
       state.r4.questionKey = null;
-      state.stage = (questions["4"] || [])[state.questionIndex] ? "ready" : "r4PickWinner";
+      state.stage = questionAt(state, questions) ? "ready" : "r4PickWinner";
       if (state.stage === "ready") applyR4At(state, { ...command, type: "startQuestion" }, now, questions);
       return true;
     case "pickR4Winner":
@@ -363,8 +381,7 @@ function applyAt(state, command, now, questions) {
     }
     case "startQuestion": {
       if (state.stage !== "ready") return state;
-      const bank = questions[String(state.round)] || [];
-      const question = bank[state.questionIndex];
+      const question = questionAt(state, questions);
       if (!question) return finishRound(state, "questionsExhausted");
       state.currentQuestion = clone(question);
       state.revealed = false;
@@ -427,7 +444,7 @@ function applyAt(state, command, now, questions) {
       state.paused = false;
       state.pauseRemaining = null;
       state.stage = "ready";
-      if (!(questions[String(state.round)] || [])[state.questionIndex]) {
+      if (!questionAt(state, questions)) {
         return finishRound(state, "questionsExhausted");
       }
       return applyAt(state, { ...command, type: "startQuestion" }, now, questions);
@@ -571,7 +588,7 @@ export function refreshCurrentQuestion(state, questions = {}) {
   if (!state?.currentQuestion) return state;
   const latest = state.round === 5
     ? questions.final
-    : (questions[String(state.round)] || [])[state.questionIndex];
+    : questionAt(state, questions);
   if (!latest || latest.id !== state.currentQuestion.id) return state;
   state.currentQuestion = clone(latest);
   return state;

@@ -15,6 +15,7 @@ import {
   finalPayout,
   finalDurationMs,
   finalRemaining,
+  questionAt,
   refreshCurrentQuestion,
   transferR4LeaderAmount,
   wholeSeconds
@@ -28,7 +29,7 @@ const questionBank = {
 const pinHash = "sha-256:demo";
 
 function setupGame(now = 0, bank = questionBank) {
-  const initial = createInitialState(bank);
+  const initial = createInitialState(bank, null, () => 0.999);
   return applyCommand(initial, {
     type: "setup",
     pinHash,
@@ -48,6 +49,90 @@ function bankWithChoices() {
     "1": [{ id: "r1-q01", image: "q.svg", answer: "answer", choices: ["A", "B", "C"] }]
   };
 }
+
+test("new states shuffle R1-R4 independently once without repeats or changing the bank", () => {
+  const bank = Object.fromEntries(["1", "2", "3", "4"].map(round => [
+    round, Array.from({ length: 4 }, (_, index) => ({ id: `r${round}-q${index}`, answer: String(index) }))
+  ]));
+  bank.final = { id: "final", items: ["1", "2", "3", "4", "5", "6"] };
+  const original = JSON.stringify(bank);
+  const state = createInitialState(bank, "engine", () => 0);
+  for (const round of ["1", "2", "3", "4"]) {
+    const order = state.questionOrderByRound[round];
+    assert.deepEqual(order, [1, 2, 3, 0].map(index => `r${round}-q${index}`));
+    assert.equal(new Set(order).size, bank[round].length);
+    assert.deepEqual([...order].sort(), bank[round].map(q => q.id).sort());
+  }
+  assert.equal(state.questionOrderByRound.final, undefined);
+  state.questionOrderByRound["1"].reverse();
+  assert.deepEqual(state.questionOrderByRound["2"], [1, 2, 3, 0].map(index => `r2-q${index}`));
+  assert.equal(JSON.stringify(bank), original);
+});
+
+test("saved round order survives recovery, drives preview and never repeats R1-R3 questions", () => {
+  const bank = Object.fromEntries(["1", "2", "3"].map(round => [
+    round, Array.from({ length: 4 }, (_, index) => ({ id: `r${round}-q${index}`, answer: String(index) }))
+  ]));
+  for (const round of [1, 2, 3]) {
+    let state = setupGame(0, bank);
+    state.round = round;
+    state.questionOrderByRound[String(round)] = [2, 0, 3, 1].map(index => `r${round}-q${index}`);
+    const savedOrder = structuredClone(state.questionOrderByRound);
+    const seen = [];
+    for (let index = 0; index < 4; index++) {
+      state = JSON.parse(JSON.stringify(state));
+      const expected = questionAt(state, bank, index);
+      state = applyCommand(state, {
+        type: index === 0 ? "startQuestion" : "nextQuestion", pinHash, requestedAt: index * 2_000 + 1
+      }, index * 2_000 + 1, bank);
+      assert.equal(state.currentQuestion.id, expected.id);
+      seen.push(state.currentQuestion.id);
+      const next = questionAt(state, bank, index + 1);
+      assert.equal(next?.id, savedOrder[String(round)][index + 1]);
+      state.currentQuestion.answer = "stale";
+      const reordered = { ...bank, [String(round)]: [...bank[String(round)]].reverse() };
+      refreshCurrentQuestion(state, reordered);
+      assert.equal(state.currentQuestion.answer, expected.answer);
+      state = applyCommand(state, {
+        type: "judgeCorrect", pinHash, requestedAt: index * 2_000 + 2
+      }, index * 2_000 + 2, bank);
+    }
+    assert.deepEqual(seen, savedOrder[String(round)]);
+    assert.equal(new Set(seen).size, 4);
+    assert.deepEqual(state.questionOrderByRound, savedOrder);
+    state = applyCommand(state, { type: "nextQuestion", pinHash, requestedAt: 8_001 }, 8_001, bank);
+    assert.equal(state.stage, "roundComplete");
+    assert.equal(state.roundEndReason, "questionsExhausted");
+  }
+});
+
+test("legacy games keep sequential order until an explicit new game creates fresh orders", t => {
+  const random = t.mock.method(Math, "random", () => 0);
+  const bank = {
+    "1": Array.from({ length: 3 }, (_, index) => ({ id: `q${index}`, answer: "a" })),
+    "2": [{ id: "round2", answer: "b" }]
+  };
+  let state = setupGame(0, bank);
+  delete state.questionOrderByRound;
+  state.questionIndex = 1;
+  state = startQuestion(state, 1, bank);
+  assert.equal(state.currentQuestion.id, "q1");
+  assert.equal(questionAt(state, bank, 2).id, "q2");
+  assert.equal(state.questionOrderByRound, undefined);
+  const recovered = JSON.parse(JSON.stringify(state));
+  refreshCurrentQuestion(recovered, bank);
+  assert.deepEqual(recovered, state);
+  const reset = applyCommand(state, { type: "newGame", pinHash, commandId: "reset" }, 2, bank);
+  assert.deepEqual(reset.questionOrderByRound, { "1": ["q1", "q2", "q0"], "2": ["round2"], "3": [], "4": [] });
+  assert.equal(reset.questionIndex, 0);
+  assert.equal(reset.currentQuestion, null);
+  random.mock.mockImplementation(() => 0.999);
+  const second = applyCommand(reset, {
+    type: "newGame", pinHash, gameId: "reset", commandId: "reset-again", requestedAt: 2_002
+  }, 2_002, bank);
+  assert.deepEqual(second.questionOrderByRound["1"], ["q0", "q1", "q2"]);
+  assert.deepEqual(reset.questionOrderByRound["1"], ["q1", "q2", "q0"]);
+});
 
 test("live bank refresh replaces a snapshot question without changing game progress", () => {
   const state = startQuestion(setupGame());
@@ -634,6 +719,32 @@ test("duplicate next cannot skip a rapidly resolved question", () => {
   assert.equal(state.lastCommandAccepted, false);
   assert.equal(state.questionIndex, 1);
   assert.equal(state.stage, "resolved");
+});
+
+test("R4 saved order continues without repeats through sudden death and bank exhaustion", () => {
+  let state = r4Ready();
+  const order = [...state.questionOrderByRound["4"]].reverse();
+  state.questionOrderByRound["4"] = order;
+  const seen = [];
+  for (let index = 0; index < order.length; index++) {
+    const time = index * 10_000;
+    state = JSON.parse(JSON.stringify(state));
+    if (index === 0) state = startR4(state, time, "first");
+    seen.push(state.currentQuestion.id);
+    assert.equal(state.currentQuestion.id, order[index]);
+    assert.equal(questionAt(state, m3Bank, index + 1)?.id, order[index + 1]);
+    state = buzzR4(state, "A", time + 1);
+    state = m3Command(state, "judgeWrong", time + 2);
+    state = m3Command(state, "startSteal", time + 3);
+    state = m3Command(state, "judgeWrong", time + 1_003);
+    state = m3Command(state, "nextQuestion", time + 2_004, { questionKey: `next-${index}` });
+  }
+  assert.deepEqual(seen, order);
+  assert.equal(new Set(seen).size, order.length);
+  assert.equal(state.stage, "r4PickWinner");
+  assert.equal(state.teams.A.points, 0);
+  assert.equal(state.teams.B.points, 0);
+  assert.deepEqual(state.questionOrderByRound["4"], order);
 });
 
 test("R4 best of five transfers leader amount; tied fifth enters sudden death and bank exhaustion requires a pick", () => {
